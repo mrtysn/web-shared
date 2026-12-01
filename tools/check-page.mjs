@@ -324,13 +324,17 @@ for (const url of urls) {
         if (opt.only.includes("tints")) found.push(...(await tints()).map((f) => ({ ...f, detail: `${scheme}: ${f.detail}` })));
         if (opt.shots) {
           mkdirSync(opt.shots, { recursive: true });
+          // The tint check scrolls controls into view; a sticky element (the contents column) is drawn where
+          // the scroll left it, so the shot starts from the top as a reader's first view does.
+          await evaluate("window.scrollTo(0, 0)");
           const { cssContentSize } = await send("Page.getLayoutMetrics");
-          const h = Math.min(Math.ceil(cssContentSize.height), 6000);
+          const full = Math.ceil(cssContentSize.height);
+          const h = Math.min(full, 6000);
           const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: h, scale: 1 } });
           const name = (new URL(url).pathname.replace(/\/$/, "/index").split("/").filter(Boolean).join("-") || "index").replace(/\.html?$/, "");
           const file = join(opt.shots, `${name}-${width}-${scheme}.png`);
           writeFileSync(file, Buffer.from(shot.data, "base64"));
-          if (!opt.json) console.log(`shot ${file}`);
+          if (!opt.json) console.log(`shot ${file}${h < full ? ` (the top ${h} of ${full} px; the rest is not in the shot)` : ""}`);
         }
         if (scheme === "light") continue;
         for (const check of ["overflow", "clipped", "headings"]) if (opt.only.includes(check)) found.push(...await evaluate(`__ck.${check}()`));
