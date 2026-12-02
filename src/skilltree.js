@@ -3,7 +3,9 @@
    pointer, a plain scroll or a drag with Shift moves the picture while it is zoomed, and a
    double click puts it back. With the picture focused, the left and right arrows turn it, + and -
    zoom, and 0 or Esc resets. The names stay upright as the wheel turns. A click turns nothing: it
-   is left to the picture's own links, except the click that ends a drag, which opens none. A plain scroll over a
+   is left to the picture's own links, except the click that ends a drag, which opens none. A
+   clicked link is also marked (data-picked, on every link in the picture with the same href) until
+   it is clicked again; the link is followed both times. The marks last as long as the page is open. A plain scroll over a
    picture that is not zoomed scrolls the page, and a touch is left to the page, so a phone still
    scrolls past it. The picture's generator supplies: one <g class="ws-skilltree__wheel"> around
    everything that turns, data-angle (degrees clockwise from the top) on each item's <text> and
@@ -112,10 +114,18 @@
     svg.addEventListener("pointerup", release);
     svg.addEventListener("pointercancel", release);
     svg.addEventListener("click", function (event) {
-      if (!suppress) return;
-      event.preventDefault();
-      event.stopPropagation();
-      suppress = false;
+      if (suppress) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppress = false;
+        return;
+      }
+      var link = event.target.closest("a");
+      if (!link || !wheel.contains(link)) return;
+      var href = link.getAttribute("href"), on = !link.hasAttribute("data-picked");
+      [].forEach.call(wheel.querySelectorAll("a"), function (a) {
+        if (a.getAttribute("href") === href) a.toggleAttribute("data-picked", on);
+      });
     }, true);
     // A drag that starts on a link turns the wheel like any other; the browser's own drag of the link never starts.
     svg.addEventListener("dragstart", function (event) { event.preventDefault(); });

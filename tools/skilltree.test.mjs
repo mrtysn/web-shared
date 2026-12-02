@@ -148,6 +148,14 @@ test("a click on a spoke leads to its row, clearing a filter that hides it, and 
   assert.equal(row.filter, "", "the filter box was not emptied");
   assert.ok(row.top >= 60 && row.top < 800, `the row is at ${row.top}, not in view clear of the top`);
   assert.equal(row.marked, true, "the row is not marked");
+  const picked = () => evaluate(`[...document.querySelectorAll(".ws-skilltree a[data-picked]")].map((a) => a.getAttribute("href")).join(" ")`);
+  assert.equal(await picked(), "#opened", "the clicked spoke is not marked");
+  await evaluate(`(() => { history.replaceState(null, "", location.pathname); scrollTo(0, 0); })()`);
+  await mouse("mousePressed", CX + 80 * K, CY);
+  await mouse("mouseReleased", CX + 80 * K, CY);
+  await sleep(300);
+  assert.equal(await picked(), "", "a second click did not take the mark off");
+  assert.equal((await state()).hash, "#opened", "the second click did not follow the link");
 });
 
 test("a click on a hub turns nothing and leads to its card", async () => {
@@ -159,5 +167,6 @@ test("a click on a hub turns nothing and leads to its card", async () => {
   const s = await state();
   assert.equal(s.turn, 0, "the click turned the wheel");
   assert.equal(s.hash, "#branch", "the click did not follow the hub's link");
+  assert.equal(await evaluate(`document.querySelector(".ws-skilltree__hub").parentNode.hasAttribute("data-picked")`), true, "the clicked hub is not marked");
   assert.equal(s.down, 0);
 });

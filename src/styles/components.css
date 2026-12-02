@@ -927,6 +927,27 @@ body.ws-wide {
 .ws-skilltree__item:hover .ws-skilltree__node {
   stroke: var(--cfg);
 }
+/* A clicked link stays marked until it is clicked again (skilltree.js sets data-picked): a thing's
+   spoke gets a band in its branch's colour and a bold name, a hub a ring and a heavier arc, a
+   branch's name an underline. */
+.ws-skilltree a[data-picked] > .ws-skilltree__item > .ws-skilltree__hit {
+  stroke: color-mix(in srgb, var(--ws-tone, var(--cemph)) 32%, transparent);
+  stroke-linecap: round;
+  opacity: 1;
+}
+.ws-skilltree a[data-picked] > .ws-skilltree__item text {
+  font-weight: 700;
+}
+.ws-skilltree a[data-picked] > .ws-skilltree__hub {
+  stroke: var(--cfg);
+  stroke-width: 3;
+}
+.ws-skilltree a[data-picked] > text.ws-skilltree__area {
+  text-decoration: underline;
+}
+.ws-skilltree g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
+  stroke-width: 7;
+}
 .ws-skilltree__item[data-state="quiet"] > path,
 .ws-skilltree__item[data-state="quiet"] > circle {
   opacity: 0.4;
