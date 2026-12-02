@@ -158,6 +158,35 @@ test("a click on a spoke leads to its row, clearing a filter that hides it, and 
   assert.equal((await state()).hash, "#opened", "the second click did not follow the link");
 });
 
+test("the small copy shows while the picture is out of view, lights what is on screen, keeps a mark and leads back", async () => {
+  await load();
+  const map = () => evaluate(`(() => { const map = document.querySelector(".ws-skilltree-map"), on = (sel) => !!map.querySelector(sel);
+    return { hidden: map.hidden, links: map.querySelectorAll("a[href]").length, names: map.querySelectorAll("text").length,
+      current: on("a[data-current] > .ws-skilltree__item"), branch: on("g[data-current] > .ws-skilltree__arc"),
+      picked: on("a[data-picked]"), turn: map.querySelector(".ws-skilltree__wheel").getAttribute("transform"), scroll: scrollY }; })()`);
+  let m = await map();
+  assert.equal(m.hidden, true, "the copy shows while the picture is in view");
+  assert.equal(m.links + m.names, 0, "the copy kept links or names of its own");
+  await mouse("mouseMoved", CX + 80 * K, CY, { buttons: 0 });
+  await mouse("mousePressed", CX + 80 * K, CY);
+  await mouse("mouseReleased", CX + 80 * K, CY);
+  await sleep(500);
+  m = await map();
+  assert.equal(m.hidden, false, "the copy does not show once the picture is out of view");
+  assert.equal(m.current, true, "the thing whose row is on screen is not lit");
+  assert.equal(m.branch, true, "its branch is not lit");
+  assert.equal(m.picked, true, "the copy does not carry the mark");
+  assert.ok(m.scroll > 0);
+  const at = await evaluate(`(() => { const r = document.querySelector(".ws-skilltree-map").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await mouse("mouseMoved", at[0], at[1], { buttons: 0 });
+  await mouse("mousePressed", at[0], at[1]);
+  await mouse("mouseReleased", at[0], at[1]);
+  await sleep(500);
+  m = await map();
+  assert.equal(m.hidden, true, "a click on the copy did not lead back to the picture");
+  assert.equal(m.current, false, "a row that is off screen stays lit");
+});
+
 test("a click on a hub turns nothing and leads to its card", async () => {
   await load();
   await mouse("mouseMoved", CX, CY + 60 * K, { buttons: 0 });

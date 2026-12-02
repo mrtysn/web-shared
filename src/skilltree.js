@@ -10,10 +10,22 @@
    scrolls past it. The picture's generator supplies: one <g class="ws-skilltree__wheel"> around
    everything that turns, data-angle (degrees clockwise from the top) on each item's <text> and
    on each text.ws-skilltree__area, and on that last one data-high
-   and data-low, the ids of the two paths its name runs along in the upper and lower half. */
+   and data-low, the ids of the two paths its name runs along in the upper and lower half.
+
+   A box written <div class="ws-skilltree" data-minimap="Back to the tree"> also gets a small copy
+   of the picture (a.ws-skilltree-map, named by that text) fixed in a corner while the picture
+   itself is out of view. The copy has no names, turns with the picture and carries its marks. It
+   lights (data-current) every thing whose link leads to a place on the page that is on screen now,
+   and that thing's branch; a click on it leads back to the picture. For the copy, each
+   .ws-skilltree__arc is a circular arc about the picture's centre: it is drawn in closer, just
+   outside the outermost node. */
 (function () {
   if (window.wsSkilltree) return;
   window.wsSkilltree = true;
+
+  var made = 0;
+  // The strip at the top of the window that a bar stuck there may cover: a place under it is not on screen.
+  var COVERED_PX = 56;
 
   var MAX_ZOOM = 5;
   // A pointer that has moved less than this is a click, not a drag.
@@ -25,6 +37,8 @@
     var base = svg.viewBox.baseVal;
     var X = base.x, Y = base.y, W = base.width, H = base.height, cx = X + W / 2, cy = Y + H / 2;
     var turn = 0, zoom = 1, vx = cx, vy = cy, drag = null, suppress = false;
+    // The small copy's wheel, and its links by the href of the link each was copied from.
+    var mini = null, twins = {};
     var labels = [].slice.call(wheel.querySelectorAll(".ws-skilltree__item text[data-angle]"));
     var areas = [].slice.call(wheel.querySelectorAll("text.ws-skilltree__area[data-angle]"));
 
@@ -33,6 +47,7 @@
     }
     function draw() {
       wheel.setAttribute("transform", "rotate(" + turn.toFixed(2) + " " + cx + " " + cy + ")");
+      if (mini) mini.setAttribute("transform", wheel.getAttribute("transform"));
       labels.forEach(function (text) {
         var flip = seen(text) > 180;
         if (text.wsFlip === flip) return;
@@ -66,6 +81,53 @@
       vy = p.y - (p.y - vy) * zoom / next;
       zoom = next;
       draw();
+    }
+    function minimap(label) {
+      var copy = wheel.cloneNode(true), far = 0, groups = [];
+      var map = document.createElement("a"), view = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      if (!box.id) box.id = "ws-skilltree-" + (++made);
+      [].forEach.call(copy.querySelectorAll("text, title, .ws-skilltree__next"), function (el) { el.remove(); });
+      [].forEach.call(copy.querySelectorAll("[id]"), function (el) { el.removeAttribute("id"); });
+      [].forEach.call(copy.querySelectorAll(".ws-skilltree__node"), function (dot) {
+        far = Math.max(far, Math.hypot(dot.getAttribute("cx") - cx, dot.getAttribute("cy") - cy));
+      });
+      far = far || W / 2 - 46;
+      [].forEach.call(copy.querySelectorAll(".ws-skilltree__arc"), function (arc) {
+        var radius = /A\s*([\d.]+)/.exec(arc.getAttribute("d") || "");
+        if (radius) arc.setAttribute("transform", "translate(" + cx + " " + cy + ") scale(" +
+          ((far + 16) / radius[1]).toFixed(4) + ") translate(" + -cx + " " + -cy + ")");
+      });
+      // The copy's links are not links: the whole copy is one, back to the picture.
+      [].forEach.call(copy.querySelectorAll("a[href]"), function (a) {
+        var href = a.getAttribute("href");
+        a.removeAttribute("href");
+        (twins[href] = twins[href] || []).push(a);
+        if (groups.indexOf(a.parentNode) < 0) groups.push(a.parentNode);
+      });
+      map.className = "ws-skilltree-map";
+      map.href = "#" + box.id;
+      map.title = label;
+      map.setAttribute("aria-label", label);
+      map.hidden = true;
+      view.setAttribute("viewBox", [cx - far - 30, cy - far - 30, 2 * far + 60, 2 * far + 60].join(" "));
+      view.setAttribute("aria-hidden", "true");
+      view.appendChild(copy);
+      map.appendChild(view);
+      document.body.appendChild(map);
+      mini = copy;
+      var seen = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          (twins["#" + entry.target.id] || []).forEach(function (a) { a.toggleAttribute("data-current", entry.isIntersecting); });
+        });
+        groups.forEach(function (group) { group.toggleAttribute("data-current", !!group.querySelector(":scope > a[data-current]")); });
+      }, { rootMargin: -COVERED_PX + "px 0px 0px 0px" });
+      Object.keys(twins).forEach(function (href) {
+        var place = href.charAt(0) === "#" && document.getElementById(href.slice(1));
+        if (place) seen.observe(place);
+      });
+      new IntersectionObserver(function (entries) {
+        map.hidden = entries[entries.length - 1].isIntersecting;
+      }).observe(box);
     }
     function reset() {
       turn = 0;
@@ -126,6 +188,7 @@
       [].forEach.call(wheel.querySelectorAll("a"), function (a) {
         if (a.getAttribute("href") === href) a.toggleAttribute("data-picked", on);
       });
+      (twins[href] || []).forEach(function (a) { a.toggleAttribute("data-picked", on); });
     }, true);
     // A drag that starts on a link turns the wheel like any other; the browser's own drag of the link never starts.
     svg.addEventListener("dragstart", function (event) { event.preventDefault(); });
@@ -165,6 +228,7 @@
     });
     if (!svg.hasAttribute("tabindex")) svg.setAttribute("tabindex", "0");
     box.setAttribute("data-live", "");
+    if (box.hasAttribute("data-minimap") && window.IntersectionObserver) minimap(box.getAttribute("data-minimap") || "Back to the picture");
     draw();
   }
 

@@ -830,12 +830,14 @@ body.ws-wide {
    link (<a href="#its-row"><g class="ws-skilltree__item">; a hub or a branch's name can sit in
    a link too) may carry a .ws-skilltree__hit path
    along its spoke, with the generator's stroke-width: unseen, it makes the whole spoke answer the
-   click. The picture keeps a
+   click. data-minimap on the box asks skilltree.js for the small copy styled below as
+   .ws-skilltree-map. The picture keeps a
    readable width and scrolls sideways inside its box on a narrow screen. skilltree.js makes it
    turn, zoom and move, and lists the attributes it needs for that; it marks the box data-live. */
 .ws-skilltree {
   overflow-x: auto;
   margin: 1rem 0;
+  scroll-margin-top: 4.5rem;
 }
 .ws-skilltree > svg {
   display: block;
@@ -930,7 +932,7 @@ body.ws-wide {
 /* A clicked link stays marked until it is clicked again (skilltree.js sets data-picked): a thing's
    spoke gets a band in its branch's colour and a bold name, a hub a ring and a heavier arc, a
    branch's name an underline. */
-.ws-skilltree a[data-picked] > .ws-skilltree__item > .ws-skilltree__hit {
+a[data-picked] > .ws-skilltree__item > .ws-skilltree__hit {
   stroke: color-mix(in srgb, var(--ws-tone, var(--cemph)) 32%, transparent);
   stroke-linecap: round;
   opacity: 1;
@@ -938,15 +940,87 @@ body.ws-wide {
 .ws-skilltree a[data-picked] > .ws-skilltree__item text {
   font-weight: 700;
 }
-.ws-skilltree a[data-picked] > .ws-skilltree__hub {
+a[data-picked] > .ws-skilltree__hub {
   stroke: var(--cfg);
   stroke-width: 3;
 }
 .ws-skilltree a[data-picked] > text.ws-skilltree__area {
   text-decoration: underline;
 }
-.ws-skilltree g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
+g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
   stroke-width: 7;
+}
+/* The picture's small copy (skilltree.js makes it for a box with data-minimap): a disc fixed in
+   the corner while the picture is out of view, a link back to it. What is on screen now is lit
+   with data-current: a thing's spoke gets a band in the text colour, its branch a ringed hub and
+   a heavy arc. A marked thing keeps its band in the branch's colour. On a narrow screen the disc
+   is a small round button. */
+.ws-skilltree-map {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  display: block;
+  box-sizing: border-box;
+  width: 11rem;
+  height: 11rem;
+  padding: 0;
+  border: 1px solid var(--cmed);
+  border-radius: 50%;
+  background: var(--cbg);
+  overflow: hidden;
+}
+.ws-skilltree-map[hidden] {
+  display: none;
+}
+.ws-skilltree-map:hover,
+.ws-skilltree-map:focus-visible {
+  border-color: var(--clink);
+}
+.ws-skilltree-map > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ws-skilltree-map .ws-skilltree__link,
+.ws-skilltree-map .ws-skilltree__chain {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 0.75px;
+}
+.ws-skilltree-map .ws-skilltree__node {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 0.5px;
+}
+.ws-skilltree-map .ws-skilltree__arc {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 2px;
+}
+.ws-skilltree-map a[data-picked] > .ws-skilltree__item > .ws-skilltree__hit {
+  stroke: color-mix(in srgb, var(--ws-tone, var(--cemph)) 60%, transparent);
+}
+.ws-skilltree-map a[data-current] > .ws-skilltree__item > .ws-skilltree__hit {
+  stroke: var(--cfg);
+  stroke-linecap: round;
+  opacity: 1;
+}
+.ws-skilltree-map g[data-current] > .ws-skilltree__arc {
+  stroke-width: 6px;
+}
+.ws-skilltree-map g[data-current] > a > .ws-skilltree__hub {
+  stroke: var(--cfg);
+  stroke-width: 4;
+}
+@media (max-width: 55rem) {
+  .ws-skilltree-map {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+@media print {
+  .ws-skilltree-map {
+    display: none;
+  }
 }
 .ws-skilltree__item[data-state="quiet"] > path,
 .ws-skilltree__item[data-state="quiet"] > circle {
