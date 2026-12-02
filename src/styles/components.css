@@ -738,6 +738,181 @@ body.ws-wide {
   margin: 0.4rem 0 0;
 }
 
+/* Tree: <ul class="ws-tree"> of <li>, each one row hanging off a branch line: a name, tags, and
+   at the right a .ws-levels; a <small> in the row sits under it as a note (what is next, what
+   brings it back). data-dim on a row fades its levels: quiet, parked or over. */
+.ws-tree {
+  list-style: none;
+  padding: 0;
+}
+.ws-tree > li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  padding: 3px 0 3px 16px;
+  border-left: 1px solid var(--cmed);
+}
+.ws-tree > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.95em;
+  width: 11px;
+  border-top: 1px solid var(--cmed);
+}
+.ws-tree > li:last-child {
+  border-left-color: transparent;
+}
+.ws-tree > li:last-child::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  height: 0.95em;
+  border-left: 1px solid var(--cmed);
+}
+.ws-tree > li > small {
+  flex-basis: 100%;
+  color: var(--cdark);
+}
+.ws-tree > li[data-dim] > .ws-levels {
+  opacity: 0.4;
+}
+
+/* Levels: how far along a thing is, as dots on a line, lit up to its level in the tone around it:
+   <span class="ws-levels" role="img" aria-label="in use, level 3 of 4"><span data-on></span>
+   <span data-on></span><span data-on></span><span></span></span>. In a .ws-tree row it sits right. */
+.ws-levels {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  vertical-align: middle;
+}
+.ws-levels > span {
+  position: relative;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--cdark);
+  border-radius: 50%;
+}
+.ws-levels > span + span::before {
+  content: "";
+  position: absolute;
+  right: calc(100% + 1px);
+  top: 50%;
+  width: 7px;
+  border-top: 1px solid var(--cdark);
+}
+.ws-levels > span[data-on] {
+  border-color: var(--ws-tone, var(--cemph));
+  background: var(--ws-tone, var(--cemph));
+}
+.ws-levels > span[data-on] + span[data-on]::before {
+  border-top-color: var(--ws-tone, var(--cemph));
+}
+
+/* Skill tree: one picture of many things and how far each has come, as a web around a start node:
+   <div class="ws-skilltree"><svg viewBox="…">…</svg></div>. The page's generator computes the
+   geometry; this styles the parts. A <g data-tone="n"> is one branch in its colour. Inside it:
+   .ws-skilltree__link (a path from the hub out), .ws-skilltree__hub (the branch's own node),
+   .ws-skilltree__arc and .ws-skilltree__area (its outer arc and name), and one
+   <g class="ws-skilltree__item" data-state="focus|quiet|parked|archive" data-tags="…"> per thing:
+   .ws-skilltree__chain lines and .ws-skilltree__node circles, lit with data-on, a
+   .ws-skilltree__next ring where a next step waits, and its <text> name. The picture keeps a
+   readable width and scrolls sideways inside its box on a narrow screen. */
+.ws-skilltree {
+  overflow-x: auto;
+  margin: 1rem 0;
+}
+.ws-skilltree > svg {
+  display: block;
+  width: 100%;
+  min-width: 46rem;
+  height: auto;
+  font-family: inherit;
+}
+.ws-skilltree text {
+  font-size: 12px;
+  fill: var(--cfg);
+}
+.ws-skilltree a {
+  text-decoration: none;
+}
+.ws-skilltree a:hover text,
+.ws-skilltree a:focus-visible text {
+  fill: var(--clink);
+  text-decoration: underline;
+}
+.ws-skilltree__link,
+.ws-skilltree__chain {
+  fill: none;
+  stroke: var(--cmed);
+  stroke-width: 1;
+}
+.ws-skilltree__node {
+  fill: var(--cbg);
+  stroke: var(--cdark);
+  stroke-width: 1;
+}
+.ws-skilltree__start {
+  fill: var(--cfg);
+  stroke: var(--cbg);
+  stroke-width: 2;
+}
+.ws-skilltree__hub {
+  fill: var(--ws-tone, var(--cemph));
+  stroke: var(--cbg);
+  stroke-width: 2;
+}
+.ws-skilltree__arc {
+  fill: none;
+  stroke: var(--ws-tone, var(--cemph));
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ws-skilltree text.ws-skilltree__area {
+  font-weight: 700;
+  fill: var(--ws-tone, var(--cfg));
+}
+.ws-skilltree__node[data-on] {
+  fill: var(--ws-tone, var(--cemph));
+  stroke: var(--ws-tone, var(--cemph));
+}
+.ws-skilltree__chain[data-on],
+.ws-skilltree__link[data-on] {
+  stroke: var(--ws-tone, var(--cemph));
+}
+.ws-skilltree__next {
+  fill: none;
+  stroke: var(--cfg);
+  stroke-width: 1.5;
+}
+.ws-skilltree__item[data-state="quiet"] > path,
+.ws-skilltree__item[data-state="quiet"] > circle {
+  opacity: 0.4;
+}
+.ws-skilltree__item[data-state="parked"] .ws-skilltree__node[data-on] {
+  fill: var(--cbg);
+  stroke-dasharray: 2 2;
+}
+.ws-skilltree__item[data-state="archive"] .ws-skilltree__node[data-on] {
+  fill: var(--cbg);
+  stroke: var(--cdark);
+}
+.ws-skilltree__item[data-state="archive"] .ws-skilltree__chain[data-on],
+.ws-skilltree__item[data-state="archive"] .ws-skilltree__link[data-on] {
+  stroke: var(--cmed);
+}
+.ws-skilltree__item[data-state="archive"] text {
+  fill: var(--cdark);
+}
+
 /* Filters (schedule, gallery): <div class="ws-filters" role="toolbar"> of
    <button class="ws-chip" data-filter="tag">; page-new's script hides every [data-tags] item that
    carries none of the chosen tags. Stuck to the top while the page scrolls. */
