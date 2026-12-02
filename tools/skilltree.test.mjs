@@ -185,6 +185,13 @@ test("the small copy shows while the picture is out of view, lights what is on s
   m = await map();
   assert.equal(m.hidden, true, "a click on the copy did not lead back to the picture");
   assert.equal(m.current, false, "a row that is off screen stays lit");
+  const shown = await evaluate(`(async () => { const item = document.querySelector('.ws-skilltree a[href="#opened"] .ws-skilltree__item');
+    const twin = () => getComputedStyle(document.querySelector(".ws-skilltree-map .ws-skilltree__item")).display;
+    item.setAttribute("hidden", ""); await new Promise((r) => setTimeout(r, 50));
+    const off = [getComputedStyle(item).display, twin()];
+    item.removeAttribute("hidden"); await new Promise((r) => setTimeout(r, 50));
+    return off.concat(getComputedStyle(item).display === "none" ? "none" : "shown", twin() === "none" ? "none" : "shown"); })()`);
+  assert.deepEqual(shown, ["none", "none", "shown", "shown"], "an item a filter hides is not hidden in the picture and its copy, or does not come back");
 });
 
 test("a click on a hub turns nothing and leads to its card", async () => {

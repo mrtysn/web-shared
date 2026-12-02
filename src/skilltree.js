@@ -14,7 +14,8 @@
 
    A box written <div class="ws-skilltree" data-minimap="Back to the tree"> also gets a small copy
    of the picture (a.ws-skilltree-map, named by that text) fixed in a corner while the picture
-   itself is out of view. The copy has no names, turns with the picture and carries its marks. It
+   itself is out of view. The copy has no names, turns with the picture, carries its marks and
+   hides what a filter hides in the picture (the hidden attribute on an item). It
    lights (data-current) every thing whose link leads to a place on the page that is on screen now,
    and that thing's branch; a click on it leads back to the picture. For the copy, each
    .ws-skilltree__arc is a circular arc about the picture's centre: it is drawn in closer, just
@@ -128,6 +129,16 @@
       new IntersectionObserver(function (entries) {
         map.hidden = entries[entries.length - 1].isIntersecting;
       }).observe(box);
+      // What a filter hides in the picture is hidden in the copy.
+      new MutationObserver(function (changes) {
+        changes.forEach(function (change) {
+          var link = change.target.closest("a");
+          (link && twins[link.getAttribute("href")] || []).forEach(function (a) {
+            var twin = a.querySelector(".ws-skilltree__item");
+            if (twin) twin.toggleAttribute("hidden", change.target.hasAttribute("hidden"));
+          });
+        });
+      }).observe(wheel, { attributes: true, attributeFilter: ["hidden"], subtree: true });
     }
     function reset() {
       turn = 0;
