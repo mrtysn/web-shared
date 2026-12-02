@@ -1209,8 +1209,15 @@ body.ws-wide {
    <span class="ws-progress__part" data-tone="N" style="--from: 0%; --size: 61%; --value: 94%"> per
    stage: --from and --size place the share of the work that stage added, --value is how far that
    share is done, so added work lengthens the bar in its own colour instead of emptying it.
-   <ul class="ws-progress__stages"> after the overall list is the legend: per stage
-   <li><span class="ws-tag" data-tone="N">stage 2</span><span>figures</span><p>what it added</p></li>.
+   <ul class="ws-progress__stages"> after the overall list is the legend, one row per stage:
+   <li><span class="ws-tag" data-tone="N">stage 2</span>
+   <div class="ws-progress__head"><span class="ws-progress__name">why</span><span class="ws-progress__figures">when · added · done</span></div>
+   <div class="ws-progress__stagebar" data-tone="N" style="--from: 61%; --size: 4%; --value: 50%" aria-hidden="true"><span class="ws-progress__part"></span></div>
+   <ul class="ws-progress__changes"><li><span>item</span> <span class="ws-progress__amount">+9 steps</span></li></ul></li>.
+   The stage bar is that stage's part of the overall bar at the same place and scale, after a thin
+   line for the work known before it: read down, the lines lengthen as the work grew, and the pale
+   end of a part is that stage's work still open. A stage whose work was all removed has no part.
+   data-open on the li marks a stage with work still open.
    A row's own stages ride in <span class="ws-progress__tags"> of .ws-tag between name and figures. */
 .ws-progress__track[data-parts]::before {
   content: none;
@@ -1248,14 +1255,15 @@ body.ws-wide {
   margin-right: auto;
 }
 /* The legend takes the overall row's columns and its border and padding, so each tag sits under
-   the state badge and each line of text starts under the bar. */
+   the state badge and each stage bar lies under the overall bar. Stages are spaced wider than a
+   stage's own lines. */
 .ws-progress__stages {
   list-style: none;
   margin: -0.5rem 0 1rem;
   padding: 0 16px;
   display: grid;
   grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: 6px 12px;
+  gap: 12px 12px;
   font-size: 0.85rem;
   color: var(--cdark);
 }
@@ -1263,7 +1271,7 @@ body.ws-wide {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
-  row-gap: 2px;
+  row-gap: 4px;
   align-items: baseline;
   margin: 0;
   overflow-wrap: anywhere;
@@ -1275,8 +1283,74 @@ body.ws-wide {
   grid-column: 2;
   min-width: 0;
 }
-.ws-progress__stages > li > p {
+/* The reason wraps in its own box, so the figures keep one column at the top right; where they do
+   not fit beside it (a phone) they drop under it, flush left as a row's figures do. A stage with no
+   reason takes no line for it. */
+.ws-progress__stages .ws-progress__head {
+  align-items: baseline;
+}
+.ws-progress__stages .ws-progress__name {
+  flex: 1 1 14rem;
+  font-weight: 400;
+  color: var(--cfg);
+}
+.ws-progress__stages .ws-progress__name:empty {
+  display: none;
+}
+.ws-progress__stages .ws-progress__name:empty + .ws-progress__figures {
+  margin-left: auto;
+}
+.ws-progress__stages .ws-progress__figures {
+  flex: none;
+  max-width: 100%;
+  font-size: inherit;
+}
+/* A stage with work still open (data-open) says so in full-strength figures. */
+.ws-progress__stages > li[data-open] .ws-progress__figures {
+  color: var(--cfg);
+  font-weight: 600;
+}
+.ws-progress__stagebar {
+  position: relative;
+  height: 8px;
+}
+.ws-progress__stagebar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 3px;
+  width: var(--from, 0%);
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--cmed) 55%, transparent);
+}
+/* A part of one step in hundreds is under a pixel wide: it keeps 3px, so every stage shows. */
+.ws-progress__stagebar > .ws-progress__part {
+  left: min(var(--from, 0%), calc(100% - 3px));
+  min-width: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ws-progress__changes {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ws-progress__changes > li {
+  margin: 0;
+  padding: 1px 8px;
+  border: 1px solid var(--ws-rule);
+  border-radius: 0.6rem;
+  font-size: 0.75rem;
+}
+.ws-progress__amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--cfg);
+  white-space: nowrap;
 }
 
 /* Links (link-collection): <ul class="ws-links"><li><a href>…</a><span class="ws-links__note">…</span></li></ul>. */
