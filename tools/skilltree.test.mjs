@@ -129,13 +129,35 @@ test("Ctrl-scroll zooms, a scroll then moves the picture, a double click resets,
   assert.ok(s.scroll > 0, "a scroll over the unzoomed picture did not scroll the page");
 });
 
-test("a click on a hub turns its branch to the right", async () => {
+test("a click on a spoke leads to its row, clearing a filter that hides it, and marks the row", async () => {
+  await load();
+  await evaluate(`(() => { const input = document.querySelector(".ws-filter input"); input.value = "filler";
+    input.dispatchEvent(new Event("input")); })()`);
+  assert.equal(await evaluate(`document.getElementById("opened").hidden`), true, "the filter did not hide the row");
+  await mouse("mouseMoved", CX + 80 * K, CY, { buttons: 0 });
+  await mouse("mousePressed", CX + 80 * K, CY);
+  await mouse("mouseReleased", CX + 80 * K, CY);
+  await sleep(300);
+  const s = await state();
+  assert.equal(s.hash, "#opened", "a click on the spoke, off its name and node, did not follow its link");
+  assert.equal(s.turn, 0);
+  const row = await evaluate(`(() => { const row = document.getElementById("opened"), r = row.getBoundingClientRect();
+    return { hidden: row.hidden, filter: document.querySelector(".ws-filter input").value, top: r.top,
+      marked: getComputedStyle(row.cells[0]).backgroundColor !== getComputedStyle(row.nextElementSibling.cells[0]).backgroundColor }; })()`);
+  assert.equal(row.hidden, false, "the row stayed hidden");
+  assert.equal(row.filter, "", "the filter box was not emptied");
+  assert.ok(row.top >= 60 && row.top < 800, `the row is at ${row.top}, not in view clear of the top`);
+  assert.equal(row.marked, true, "the row is not marked");
+});
+
+test("a click on a hub turns nothing and leads to its card", async () => {
   await load();
   await mouse("mouseMoved", CX, CY + 60 * K, { buttons: 0 });
   await mouse("mousePressed", CX, CY + 60 * K);
   await mouse("mouseReleased", CX, CY + 60 * K);
-  await sleep(700);
+  await sleep(400);
   const s = await state();
-  assert.ok(Math.abs(s.turn - 270) < 1, `turned ${s.turn}, not 270 (the hub at 180 brought to 90)`);
+  assert.equal(s.turn, 0, "the click turned the wheel");
+  assert.equal(s.hash, "#branch", "the click did not follow the hub's link");
   assert.equal(s.down, 0);
 });

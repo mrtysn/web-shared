@@ -826,7 +826,11 @@ body.ws-wide {
    .ws-skilltree__arc and .ws-skilltree__area (its outer arc and name), and one
    <g class="ws-skilltree__item" data-state="focus|quiet|parked|archive" data-tags="…"> per thing:
    .ws-skilltree__chain lines and .ws-skilltree__node circles, lit with data-on, a
-   .ws-skilltree__next ring where a next step waits, and its <text> name. The picture keeps a
+   .ws-skilltree__next ring where a next step waits, and its <text> name. An item wrapped in a
+   link (<a href="#its-row"><g class="ws-skilltree__item">; a hub or a branch's name can sit in
+   a link too) may carry a .ws-skilltree__hit path
+   along its spoke, with the generator's stroke-width: unseen, it makes the whole spoke answer the
+   click. The picture keeps a
    readable width and scrolls sideways inside its box on a narrow screen. skilltree.js makes it
    turn, zoom and move, and lists the attributes it needs for that; it marks the box data-live. */
 .ws-skilltree {
@@ -896,6 +900,11 @@ body.ws-wide {
   stroke: var(--cfg);
   stroke-width: 1.5;
 }
+.ws-skilltree__hit {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+}
 .ws-skilltree[data-live] > svg {
   cursor: grab;
   -webkit-user-select: none;
@@ -912,8 +921,7 @@ body.ws-wide {
   outline: 2px solid var(--clink);
   outline-offset: -2px;
 }
-.ws-skilltree[data-live] .ws-skilltree__hub,
-.ws-skilltree[data-live] .ws-skilltree__area {
+.ws-skilltree[data-live] a {
   cursor: pointer;
 }
 .ws-skilltree__item:hover .ws-skilltree__node {
@@ -937,6 +945,20 @@ body.ws-wide {
 }
 .ws-skilltree__item[data-state="archive"] text {
   fill: var(--cdark);
+}
+
+/* A table row or a card that a link on the same page leads to (<tr id="…">, a .ws-card with an
+   id) is marked while it is the target, and lands clear of a bar stuck to the top. */
+tr:target,
+.ws-card:target {
+  scroll-margin-top: 4.5rem;
+}
+tr:target > td {
+  background: var(--cemphbg);
+}
+.ws-card:target {
+  outline: 2px solid var(--ws-tone, var(--cemph));
+  outline-offset: 2px;
 }
 
 /* Filters (schedule, gallery): <div class="ws-filters" role="toolbar"> of

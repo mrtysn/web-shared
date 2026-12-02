@@ -73,6 +73,21 @@ document.addEventListener("DOMContentLoaded", function () {
   mark();
 });
 
+/* A link to a place on this page that a filter is hiding clears the filters first, so the jump
+   lands: pressed chips are released and a table's filter box is emptied. */
+document.addEventListener("click", function (event) {
+  var link = event.target.closest && event.target.closest('a[href^="#"]');
+  if (!link || event.defaultPrevented) return;
+  var target = document.getElementById(link.getAttribute("href").slice(1));
+  if (!target || !target.hidden) return;
+  [].forEach.call(document.querySelectorAll(".ws-filters .ws-chip--active"), function (chip) { chip.click(); });
+  [].forEach.call(document.querySelectorAll('.ws-filter input[type="search"]'), function (input) {
+    if (!input.value) return;
+    input.value = "";
+    input.dispatchEvent(new Event("input"));
+  });
+});
+
 /* Tables in <main> with a header and three or more body rows sort by clicking a header; eight or more
    rows also get a filter box. Opt out with class ws-static. Rows are only reordered or hidden, so links
    and listeners inside cells survive. */

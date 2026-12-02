@@ -1,13 +1,13 @@
 /* Skill tree. Makes a .ws-skilltree picture (see components.css) turn, zoom and move:
-   a drag turns the wheel about its centre, a click on a branch's hub or name turns that branch to
-   the right, where its names read level, a pinch or a scroll with Ctrl or Cmd zooms about the
+   a drag turns the wheel about its centre, a pinch or a scroll with Ctrl or Cmd zooms about the
    pointer, a plain scroll or a drag with Shift moves the picture while it is zoomed, and a
    double click puts it back. With the picture focused, the left and right arrows turn it, + and -
-   zoom, and 0 or Esc resets. The names stay upright as the wheel turns. A plain scroll over a
+   zoom, and 0 or Esc resets. The names stay upright as the wheel turns. A click turns nothing: it
+   is left to the picture's own links, except the click that ends a drag, which opens none. A plain scroll over a
    picture that is not zoomed scrolls the page, and a touch is left to the page, so a phone still
    scrolls past it. The picture's generator supplies: one <g class="ws-skilltree__wheel"> around
-   everything that turns, data-angle (degrees clockwise from the top) on each item's <text>, on
-   each .ws-skilltree__hub and on each text.ws-skilltree__area, and on that last one data-high
+   everything that turns, data-angle (degrees clockwise from the top) on each item's <text> and
+   on each text.ws-skilltree__area, and on that last one data-high
    and data-low, the ids of the two paths its name runs along in the upper and lower half. */
 (function () {
   if (window.wsSkilltree) return;
@@ -22,7 +22,7 @@
     if (!wheel || box.hasAttribute("data-live")) return;
     var base = svg.viewBox.baseVal;
     var X = base.x, Y = base.y, W = base.width, H = base.height, cx = X + W / 2, cy = Y + H / 2;
-    var turn = 0, zoom = 1, vx = cx, vy = cy, drag = null, suppress = false, spin = 0;
+    var turn = 0, zoom = 1, vx = cx, vy = cy, drag = null, suppress = false;
     var labels = [].slice.call(wheel.querySelectorAll(".ws-skilltree__item text[data-angle]"));
     var areas = [].slice.call(wheel.querySelectorAll("text.ws-skilltree__area[data-angle]"));
 
@@ -65,24 +65,7 @@
       zoom = next;
       draw();
     }
-    function turnTo(target) {
-      var from = turn, by = ((target - from) % 360 + 540) % 360 - 180, started = null, run = ++spin;
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        turn = from + by;
-        draw();
-        return;
-      }
-      requestAnimationFrame(function step(now) {
-        if (run !== spin) return;
-        if (started === null) started = now;
-        var k = Math.min(1, (now - started) / 350);
-        turn = from + by * (1 - Math.pow(1 - k, 3));
-        draw();
-        if (k < 1) requestAnimationFrame(step);
-      });
-    }
     function reset() {
-      spin++;
       turn = 0;
       zoom = 1;
       vx = cx;
@@ -102,7 +85,6 @@
       if (!drag.moved) {
         if (Math.abs(event.clientX - drag.x) + Math.abs(event.clientY - drag.y) < DRAG_PX) return;
         drag.moved = true;
-        spin++;
         svg.setPointerCapture(drag.id);
         box.setAttribute("data-dragging", "");
       }
@@ -130,15 +112,13 @@
     svg.addEventListener("pointerup", release);
     svg.addEventListener("pointercancel", release);
     svg.addEventListener("click", function (event) {
-      if (suppress) {
-        event.preventDefault();
-        event.stopPropagation();
-        suppress = false;
-        return;
-      }
-      var branch = event.target.closest(".ws-skilltree__hub, .ws-skilltree__area");
-      if (branch && branch.hasAttribute("data-angle")) turnTo(90 - +branch.getAttribute("data-angle"));
+      if (!suppress) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppress = false;
     }, true);
+    // A drag that starts on a link turns the wheel like any other; the browser's own drag of the link never starts.
+    svg.addEventListener("dragstart", function (event) { event.preventDefault(); });
     svg.addEventListener("dblclick", function (event) {
       if (event.target.closest("a")) return;
       event.preventDefault();
@@ -165,7 +145,6 @@
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       var key = event.key;
       if (key === "ArrowLeft" || key === "ArrowRight") {
-        spin++;
         turn += key === "ArrowLeft" ? -5 : 5;
         draw();
       } else if (key === "+" || key === "=") zoomAbout({ x: vx, y: vy }, zoom * 1.25);
