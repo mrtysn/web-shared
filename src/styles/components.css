@@ -444,7 +444,8 @@ html[data-ws-tasks="tick"] main li > input[type="checkbox"]:disabled {
    any page may use any of them. Values a reader sees as data (a bar's length) ride in a
    style="--value: …" custom property on the element, never in page CSS. */
 
-/* Tones: six category colours for tags, chart bars and board legends. A palette may redefine them. */
+/* Tones: eight category colours for tags, chart bars and board legends. A palette may redefine them.
+   A page with more categories than tones leaves the extra ones untoned; it never reuses a tone. */
 :root,
 html[data-theme="dark"] {
   --ws-tone-1: #ff9e7a;
@@ -453,6 +454,8 @@ html[data-theme="dark"] {
   --ws-tone-4: #f2cf6b;
   --ws-tone-5: #c9a7f2;
   --ws-tone-6: #f29bb4;
+  --ws-tone-7: #6fcfdc; /* 9.4:1 on --cbg */
+  --ws-tone-8: #b7d77a; /* 10.5:1 on --cbg */
 }
 html[data-theme="light"] {
   --ws-tone-1: #b8461f;
@@ -461,6 +464,8 @@ html[data-theme="light"] {
   --ws-tone-4: #8a6300;
   --ws-tone-5: #6d3fc0;
   --ws-tone-6: #a8325a;
+  --ws-tone-7: #12707f; /* 5.7:1 on white */
+  --ws-tone-8: #55730f; /* 5.5:1 on white */
 }
 [data-tone="1"] { --ws-tone: var(--ws-tone-1); }
 [data-tone="2"] { --ws-tone: var(--ws-tone-2); }
@@ -468,6 +473,8 @@ html[data-theme="light"] {
 [data-tone="4"] { --ws-tone: var(--ws-tone-4); }
 [data-tone="5"] { --ws-tone: var(--ws-tone-5); }
 [data-tone="6"] { --ws-tone: var(--ws-tone-6); }
+[data-tone="7"] { --ws-tone: var(--ws-tone-7); }
+[data-tone="8"] { --ws-tone: var(--ws-tone-8); }
 .ws-tag[data-tone] {
   color: color-mix(in srgb, var(--ws-tone) 75%, var(--cfg)); /* the tone alone falls under 4.5:1 on its own tint */
   border-color: color-mix(in srgb, var(--ws-tone) 45%, transparent);
