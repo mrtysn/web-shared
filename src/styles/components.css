@@ -88,6 +88,8 @@ html[data-theme="light"] {
 }
 .ws-tag {
   font-size: 0.7rem;
+  /* A tag is one pill: broken over two lines it reads as two. */
+  white-space: nowrap;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--cbg);
@@ -825,7 +827,8 @@ body.ws-wide {
    <g class="ws-skilltree__item" data-state="focus|quiet|parked|archive" data-tags="…"> per thing:
    .ws-skilltree__chain lines and .ws-skilltree__node circles, lit with data-on, a
    .ws-skilltree__next ring where a next step waits, and its <text> name. The picture keeps a
-   readable width and scrolls sideways inside its box on a narrow screen. */
+   readable width and scrolls sideways inside its box on a narrow screen. skilltree.js makes it
+   turn, zoom and move, and lists the attributes it needs for that; it marks the box data-live. */
 .ws-skilltree {
   overflow-x: auto;
   margin: 1rem 0;
@@ -892,6 +895,29 @@ body.ws-wide {
   fill: none;
   stroke: var(--cfg);
   stroke-width: 1.5;
+}
+.ws-skilltree[data-live] > svg {
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ws-skilltree[data-dragging] > svg {
+  cursor: grabbing;
+}
+/* The picture takes focus for its keys; only a keyboard's focus is ringed, not a click's. */
+.ws-skilltree > svg:focus {
+  outline: none;
+}
+.ws-skilltree > svg:focus-visible {
+  outline: 2px solid var(--clink);
+  outline-offset: -2px;
+}
+.ws-skilltree[data-live] .ws-skilltree__hub,
+.ws-skilltree[data-live] .ws-skilltree__area {
+  cursor: pointer;
+}
+.ws-skilltree__item:hover .ws-skilltree__node {
+  stroke: var(--cfg);
 }
 .ws-skilltree__item[data-state="quiet"] > path,
 .ws-skilltree__item[data-state="quiet"] > circle {

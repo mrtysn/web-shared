@@ -52,6 +52,8 @@ Chrome at 375 and 1280 px, light and dark:
 (`project-lifecycle page-check` runs it from `web_shared_root`.) Node 22 or later and Chrome;
 `CHROME=` picks the binary. Exit 0 clean, 1 findings, 2 could not check. Tests:
 `node --test tools/check-page.test.mjs`, against a page with every mistake and one with none.
+`node --test tools/skilltree.test.mjs` drives `src/skilltree.js` (the script that lets a
+`.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input.
 
 ## Using it in a project
 
