@@ -325,8 +325,9 @@ for (const url of urls) {
         if (opt.shots) {
           mkdirSync(opt.shots, { recursive: true });
           // The tint check scrolls controls into view; a sticky element (the contents column) is drawn where
-          // the scroll left it, so the shot starts from the top as a reader's first view does.
-          await evaluate("window.scrollTo(0, 0)");
+          // the scroll left it, so the shot starts from the top as a reader's first view does. The same check
+          // scrolls a wide table sideways to reach its last sortable header, so every scrolled box goes back too.
+          await evaluate("window.scrollTo(0, 0); for (const el of document.querySelectorAll('*')) { if (el.scrollLeft || el.scrollTop) el.scrollTo(0, 0); }");
           const { cssContentSize } = await send("Page.getLayoutMetrics");
           const full = Math.ceil(cssContentSize.height);
           const h = Math.min(full, 6000);
