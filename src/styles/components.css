@@ -950,6 +950,87 @@ a[data-picked] > .ws-skilltree__hub {
 g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
   stroke-width: 7;
 }
+/* The picture through time (skilltree.js makes it for a box that holds a history): two buttons
+   above the picture switch between it and a canvas of the same size, so nothing below moves.
+   The month slider and the line that reads out what is pointed at keep their room in both
+   views and are only seen in the time view. */
+/* The view, span and month buttons are toggles in a row, like filter chips. The one that is on
+   takes the text colour as its ground: readable under any palette, and no change of size. */
+.ws-skilltree .ws-chip {
+  margin: 0;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+.ws-skilltree .ws-chip--active {
+  background: var(--cfg);
+  border-color: var(--cfg);
+  color: var(--cbg);
+  font-weight: 400;
+}
+.ws-skilltree__views {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+.ws-skilltree__time {
+  display: block;
+  width: 100%;
+  min-width: 46rem;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+.ws-skilltree[data-dragging] > .ws-skilltree__time {
+  cursor: grabbing;
+}
+.ws-skilltree__time:focus {
+  outline: none;
+}
+.ws-skilltree__time:focus-visible {
+  outline: 2px solid var(--clink);
+  outline-offset: -2px;
+}
+.ws-skilltree[data-view="time"] > svg,
+.ws-skilltree:not([data-view="time"]) > .ws-skilltree__time {
+  display: none;
+}
+.ws-skilltree__timebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0 0;
+}
+.ws-skilltree__spans {
+  display: flex;
+  gap: 0.4rem;
+}
+.ws-skilltree__timebar label {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ws-skilltree__timebar input[type="range"] {
+  flex: 1;
+  width: auto;
+  min-width: 8rem;
+  margin: 0;
+}
+.ws-skilltree__timebar output {
+  min-width: 5.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.ws-skilltree__readout {
+  min-height: 3.4em;
+  margin: 0.25rem 0 0;
+  color: var(--cdark);
+}
+.ws-skilltree:not([data-view="time"]) > .ws-skilltree__timebar,
+.ws-skilltree:not([data-view="time"]) > .ws-skilltree__readout {
+  visibility: hidden;
+}
 /* The picture's small copy (skilltree.js makes it for a box with data-minimap): a disc fixed in
    the corner while the picture is out of view, a link back to it. What is on screen now is lit
    with data-current: a thing's spoke gets a band in the text colour, its branch a ringed hub and

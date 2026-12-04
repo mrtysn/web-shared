@@ -53,7 +53,10 @@ Chrome at 375 and 1280 px, light and dark:
 `CHROME=` picks the binary. Exit 0 clean, 1 findings, 2 could not check. Tests:
 `node --test tools/check-page.test.mjs`, against a page with every mistake and one with none.
 `node --test tools/skilltree.test.mjs` drives `src/skilltree.js` (the script that lets a
-`.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input.
+`.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input. A picture whose box also
+holds its history (`<script type="application/json" class="ws-skilltree__history">`, counts by month for each
+named thing) gets a second view from the same script: the wheel laid flat with time rising from it, each
+thing a tube that can be marked, and a slider that lights one month. The script's opening comment has the format.
 
 ## Using it in a project
 

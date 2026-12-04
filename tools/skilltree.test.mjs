@@ -206,3 +206,91 @@ test("a click on a hub turns nothing and leads to its card", async () => {
   assert.equal(await evaluate(`document.querySelector(".ws-skilltree__hub").parentNode.hasAttribute("data-picked")`), true, "the clicked hub is not marked");
   assert.equal(s.down, 0);
 });
+
+// The time view's state: which view shows, the canvas's tilt, month and span, how much of it is painted, and the readout.
+const time = () => evaluate(`(() => { const box = document.querySelector(".ws-skilltree"), c = box.querySelector("canvas.ws-skilltree__time");
+  const data = c.width ? c.getContext("2d").getImageData(0, 0, c.width, c.height).data : [];
+  let painted = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i]) painted++;
+  return { view: box.getAttribute("data-view"), svg: getComputedStyle(box.querySelector("svg")).display, canvas: getComputedStyle(c).display,
+    height: Math.round(box.getBoundingClientRect().height), tilt: +c.getAttribute("data-tilt"), slice: +c.getAttribute("data-slice"),
+    from: +c.getAttribute("data-from"), painted, readout: box.querySelector(".ws-skilltree__readout").textContent,
+    seen: getComputedStyle(box.querySelector(".ws-skilltree__readout")).visibility,
+    picked: [...box.querySelectorAll("a[data-picked]")].map((a) => a.getAttribute("href")).join(" "), hash: location.hash,
+    turn: document.querySelector(".ws-skilltree__wheel").getAttribute("transform") }; })()`);
+const press = (label) => evaluate(`[...document.querySelectorAll(".ws-skilltree button")].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
+
+test("the Time button swaps the picture for its history without moving anything, and Disc swaps back", async () => {
+  await load();
+  let t = await time();
+  assert.equal(t.view, "disc");
+  assert.equal(t.canvas, "none", "the history shows before it is asked for");
+  assert.equal(t.seen, "hidden", "the readout shows in the disc view");
+  const height = t.height;
+  await press("Time");
+  await sleep(150);
+  t = await time();
+  assert.equal(t.view, "time");
+  assert.equal(t.svg, "none", "the picture still shows under the history");
+  assert.ok(t.painted > 500, `the history painted ${t.painted} pixels`);
+  assert.equal(t.height, height, "the box changed height with the view");
+  assert.match(t.readout, /^All time: 62 commits, Nov 2024 to Dec 2026/);
+  await press("Disc");
+  t = await time();
+  assert.equal(t.svg, "block");
+  assert.equal(t.canvas, "none");
+});
+
+test("in the history a drag turns and tilts, a click on a tube marks its thing without following its link, and the marks are the picture's", async () => {
+  await load();
+  await press("Time");
+  await sleep(150);
+  const mid = await evaluate(`(() => { const r = document.querySelector("canvas.ws-skilltree__time").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await mouse("mouseMoved", mid[0] + 150, mid[1] + 150, { buttons: 0 });
+  await mouse("mousePressed", mid[0] + 150, mid[1] + 150);
+  for (let i = 1; i <= 10; i++) await mouse("mouseMoved", mid[0] + 150 + i * 5, mid[1] + 150 + i * 5);
+  await mouse("mouseReleased", mid[0] + 200, mid[1] + 200);
+  await sleep(100);
+  let t = await time();
+  assert.equal(t.tilt, 45, "a drag 50 px down did not tilt the view by 15 degrees");
+  assert.equal(t.turn, "rotate(20.00 300 300)", "a drag 50 px sideways did not turn the wheel by 20 degrees");
+  assert.equal(t.picked, "", "a drag marked something");
+  const at = await evaluate(`document.querySelector(".ws-skilltree").wsTubeAt("east")`);
+  await mouse("mouseMoved", at.x, at.y + 4, { buttons: 0 });
+  await sleep(100);
+  assert.match((await time()).readout, /^east · Branch · Nov 2024 to Nov 2026 · 54 commits · busiest Nov 2026 \(40\)/, "pointing at a tube does not read it out");
+  await mouse("mousePressed", at.x, at.y + 4);
+  await mouse("mouseReleased", at.x, at.y + 4);
+  await sleep(100);
+  t = await time();
+  assert.equal(t.picked, "#opened", "a click on the tube did not mark its thing");
+  assert.equal(t.hash, "", "a click on the tube followed the link");
+  await press("Disc");
+  assert.equal(await evaluate(`document.querySelector('.ws-skilltree svg a[href="#opened"]').hasAttribute("data-picked")`), true, "the mark is not in the picture");
+  await mouse("mousePressed", mid[0], mid[1] - 100, { clickCount: 2 });
+  await mouse("mouseReleased", mid[0], mid[1] - 100, { clickCount: 2 });
+});
+
+test("the slider lights one month and reads it out, Every month lets go of it, and a span keeps only the last years", async () => {
+  await load();
+  await press("Time");
+  await evaluate(`(() => { const r = document.querySelector(".ws-skilltree__timebar input"); r.value = 24; r.dispatchEvent(new Event("input")); })()`);
+  await sleep(150);
+  let t = await time();
+  assert.equal(t.slice, 24);
+  assert.equal(t.readout, "Nov 2026: 40 commits in 1 thing: east 40");
+  assert.equal(await evaluate(`document.querySelector(".ws-skilltree__timebar output").textContent`), "Nov 2026");
+  await press("1 year");
+  await sleep(150);
+  t = await time();
+  assert.equal(t.from, 14, "the span did not start a year back");
+  assert.equal(t.slice, 24, "a month inside the span was let go of");
+  await evaluate(`(() => { const r = document.querySelector(".ws-skilltree__timebar input"); r.value = 18; r.dispatchEvent(new Event("input")); })()`);
+  await press("All years");
+  await press("1 year");
+  await press("Every month");
+  await sleep(150);
+  t = await time();
+  assert.equal(t.slice, -1);
+  assert.match(t.readout, /^All time: 62 commits/);
+});
