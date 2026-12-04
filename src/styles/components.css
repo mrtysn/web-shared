@@ -784,6 +784,18 @@ body.ws-wide {
   opacity: 0.4;
 }
 
+/* A tree in parts: <h3 class="ws-tree__group"> names the .ws-tree under it, as a small label, so a
+   card that splits its rows into groups keeps its own title the largest text in it. */
+.ws-tree__group {
+  margin: 0.9rem 0 0.1rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--cdark);
+}
+.ws-tree__group + .ws-tree {
+  margin-top: 0.2rem;
+}
 /* Levels: how far along a thing is, as dots on a line, lit up to its level in the tone around it:
    <span class="ws-levels" role="img" aria-label="in use, level 3 of 4"><span data-on></span>
    <span data-on></span><span data-on></span><span></span></span>. In a .ws-tree row it sits right. */
@@ -897,6 +909,14 @@ body.ws-wide {
 .ws-skilltree__link[data-on] {
   stroke: var(--ws-tone, var(--cemph));
 }
+/* A group inside a branch (.ws-skilltree__group): a thin arc under the spokes it holds, named by its <title>. */
+.ws-skilltree__group {
+  fill: none;
+  stroke: var(--ws-tone, var(--cemph));
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
 .ws-skilltree__next {
   fill: none;
   stroke: var(--cfg);
@@ -991,8 +1011,8 @@ g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
   outline: 2px solid var(--clink);
   outline-offset: -2px;
 }
-.ws-skilltree[data-view="time"] > svg,
-.ws-skilltree:not([data-view="time"]) > .ws-skilltree__time {
+.ws-skilltree:is([data-view="stack"], [data-view="tubes"]) > svg,
+.ws-skilltree:not([data-view="stack"], [data-view="tubes"]) > .ws-skilltree__time {
   display: none;
 }
 .ws-skilltree__timebar {
@@ -1027,8 +1047,8 @@ g:has(> a[data-picked] > .ws-skilltree__hub) > .ws-skilltree__arc {
   margin: 0.25rem 0 0;
   color: var(--cdark);
 }
-.ws-skilltree:not([data-view="time"]) > .ws-skilltree__timebar,
-.ws-skilltree:not([data-view="time"]) > .ws-skilltree__readout {
+.ws-skilltree:not([data-view="stack"], [data-view="tubes"]) > .ws-skilltree__timebar,
+.ws-skilltree:not([data-view="stack"], [data-view="tubes"]) > .ws-skilltree__readout {
   visibility: hidden;
 }
 /* The picture's small copy (skilltree.js makes it for a box with data-minimap): a disc fixed in

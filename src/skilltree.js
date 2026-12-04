@@ -21,15 +21,17 @@
    .ws-skilltree__arc is a circular arc about the picture's centre: it is drawn in closer, just
    outside the outermost node.
 
-   A box that holds <script type="application/json" class="ws-skilltree__history"> also gets a
-   second view, the picture through time, and two buttons above the picture that switch between
-   the two (data-view="disc" or "time" on the box). The script's JSON is
+   A box that holds <script type="application/json" class="ws-skilltree__history"> also gets two
+   views of the picture through time, and three buttons above the picture that switch between
+   them (data-view="disc", "stack" or "tubes" on the box). The script's JSON is
    {"start": "YYYY-MM", "months": N, "unit": "commits", "items": {name: [[month, count], …]},
    "other": [[month, count], …], "otherLabel": "…"}: a count for each month a thing was active,
    months counted from start, keyed by the text of the item's name; "other" is what belongs to no
-   item and stands at the centre. The view is a canvas the size of the picture: the wheel lies
-   flat, time runs up from it, and each thing is a tube of one slab per month, as wide as that
-   month's count on one linear scale. A drag turns it (sideways) and tilts it (up and down), the
+   item and stands at the centre. Both views are one canvas the size of the picture: the wheel lies
+   flat and time runs up from it. Tubes: each thing is a tube of one slab per month, as wide as that
+   month's count on one linear scale. Stack: the picture itself is drawn once per month, one layer
+   over the other, every spoke faintly, and a thing's spoke and lit nodes in its colour on the
+   layers of the months it was active, the nodes as large as the month's count on the same scale. A drag turns it (sideways) and tilts it (up and down), the
    zoom, move and reset gestures are the picture's own, and the up and down arrows tilt. A click on a
    tube or a name marks that thing exactly as a click in the picture does (the same data-picked),
    without following its link; while anything is marked the rest is dimmed. The slider under the
@@ -183,7 +185,7 @@
     function timeView(data) {
       var N = Math.max(1, data.months | 0), year0 = +data.start.slice(0, 4), month0 = +data.start.slice(5, 7) - 1;
       var unit = data.unit || "commits";
-      var tilt = TILT, tz = 1, tpx = 0, tpy = 0, slice = -1, from = 0, hover = null, on = false, queued = false, tdrag = null;
+      var tilt = TILT, tz = 1, tpx = 0, tpy = 0, slice = -1, from = 0, hover = null, on = false, kind = "tubes", queued = false, tdrag = null;
       // Marks on tubes that have no link of their own, by name.
       var own = {};
       var tubes = [], branches = [], most = 1, all = 0, first = N, spots = [];
@@ -229,16 +231,35 @@
           branch.high = Math.max(branch.high, angle);
           tube(name, angle, Math.hypot(text.getAttribute("x") - cx, text.getAttribute("y") - cy), (data.items || {})[name] || [],
                item, item.closest("a"), branch);
+          // For the stack: the spoke as the picture draws it, a curve from the hub and then its nodes.
+          var t = tubes[tubes.length - 1], curve = item.querySelector(".ws-skilltree__link");
+          var numbers = curve ? (curve.getAttribute("d").match(/-?[\d.]+/g) || []).map(Number) : [];
+          t.curve = numbers.length === 8 ? numbers : null;
+          t.nodes = [].map.call(item.querySelectorAll(".ws-skilltree__node"), function (dot) {
+            return { x: +dot.getAttribute("cx"), y: +dot.getAttribute("cy"), on: dot.hasAttribute("data-on") };
+          });
+          var far = t.nodes[t.nodes.length - 1];
+          t.reach = far ? Math.hypot(far.x - cx, far.y - cy) : t.radius;
         });
+        var hub = g.querySelector(".ws-skilltree__hub");
+        branch.hub = hub ? { x: +hub.getAttribute("cx"), y: +hub.getAttribute("cy") } : { x: cx, y: cy };
+        branch.by = {};
         if (branch.low > branch.high) branch.low = branch.high = branch.angle;
       });
+      tubes.forEach(function (t) {
+        if (t.branch) t.cells.forEach(function (c) { t.branch.by[c[0]] = (t.branch.by[c[0]] || 0) + c[1]; });
+      });
       var widest = tubes.reduce(function (r, t) { return Math.max(r, t.radius); }, 0) || W * 0.28;
-      if (data.other && data.other.length) tube(data.otherLabel || "Everything else", 0, 0, data.other, null, null, null);
+      if (data.other && data.other.length) {
+        tube(data.otherLabel || "Everything else", 0, 0, data.other, null, null, null);
+        tubes[tubes.length - 1].nodes = [{ x: cx, y: cy, on: true }];
+        tubes[tubes.length - 1].reach = 0;
+      }
       // The ring the years are drawn on, the rim the branches' arcs run along, how tall the whole
       // of time stands, and the radius of a slab at the largest count.
       var ring = widest + 16, rim = ring + 16, tall = H * 0.6, wide = W * 0.045;
 
-      var views = make("div", "ws-skilltree__views"), discButton = make("button", "ws-chip", "Disc"), timeButton = make("button", "ws-chip", "Time");
+      var views = make("div", "ws-skilltree__views"), discButton = make("button", "ws-chip", "Disc"), stackButton = make("button", "ws-chip", "Stack"), timeButton = make("button", "ws-chip", "Tubes");
       var canvas = make("canvas", "ws-skilltree__time"), ctx = canvas.getContext("2d");
       var bar = make("div", "ws-skilltree__timebar"), label = make("label", "", "Month "), slider = make("input");
       var shown = make("output", "", "Every month"), allButton = make("button", "ws-chip", "Every month"), readout = make("p", "ws-skilltree__readout");
@@ -256,7 +277,7 @@
       });
       views.setAttribute("role", "group");
       views.setAttribute("aria-label", "View");
-      discButton.type = timeButton.type = allButton.type = "button";
+      discButton.type = stackButton.type = timeButton.type = allButton.type = "button";
       canvas.tabIndex = 0;
       canvas.setAttribute("role", "img");
       canvas.setAttribute("aria-label", "Each thing as a tube through time, one slab a month, as wide as that month's " + unit);
@@ -273,6 +294,7 @@
       bar.appendChild(allButton);
       readout.setAttribute("aria-live", "polite");
       views.appendChild(discButton);
+      views.appendChild(stackButton);
       views.appendChild(timeButton);
       box.insertBefore(views, svg);
       box.appendChild(canvas);
@@ -309,7 +331,7 @@
           " · " + focus.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 6).map(function (t) { return t.name + " " + count(t.total); }).join(", ") +
           (focus.length > 6 ? " and " + (focus.length - 6) + " more" : "");
         else text = "All time: " + count(all) + " " + unit + (first < N ? ", " + monthName(first) + " to " + monthName(N - 1) : "") +
-          ". Point at a tube to read it, click one to mark it, or move the slider to light one month.";
+          ". Point at a thing to read it, click it to mark it, or move the slider to light one month.";
         if (readout.textContent !== text) readout.textContent = text;
       }
       function paint() {
@@ -363,6 +385,9 @@
         }
         live.forEach(function (t) {
           var foot = place(t.angle, t.radius, 0);
+          t.nx = foot.x;
+          t.ntop = foot.y - tall * rise;
+          if (kind === "stack") foot = place(t.angle, t.reach, 0);
           t.sx = foot.x;
           t.depth = foot.depth;
           t.bottom = foot.y;
@@ -385,7 +410,77 @@
           ctx.ellipse(t.sx, high, r, Math.max(r * squash, px / 2), 0, 0, 2 * Math.PI);
           ctx.fill();
         }
-        order.forEach(function (t) {
+        // A point of the picture, on the layer of month m.
+        var turned = turn * Math.PI / 180, cosT = Math.cos(turned), sinT = Math.sin(turned);
+        function lay(x, y, m) {
+          var dx = x - cx, dy = y - cy;
+          return [cx + dx * cosT - dy * sinT, cy + (dx * sinT + dy * cosT) * squash - ((m - from + 0.5) * slab - tall / 2) * rise];
+        }
+        function spoke(t, m) {
+          var b = t.branch, start = b ? lay(b.hub.x, b.hub.y, m) : lay(cx, cy, m), end;
+          ctx.moveTo(start[0], start[1]);
+          if (t.curve) {
+            var c1 = lay(t.curve[2], t.curve[3], m), c2 = lay(t.curve[4], t.curve[5], m), c3 = lay(t.curve[6], t.curve[7], m);
+            ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], c3[0], c3[1]);
+          }
+          if (t.nodes.length) {
+            end = lay(t.nodes[t.nodes.length - 1].x, t.nodes[t.nodes.length - 1].y, m);
+            ctx.lineTo(end[0], end[1]);
+          }
+        }
+        // One layer of the stack: the whole picture faintly, then what was active that month in its
+        // colour, each lit node as large as the month's count on the one linear scale.
+        function layer(m, strength) {
+          var centre = lay(cx, cy, m);
+          ctx.lineWidth = px;
+          // The faint picture is plainer the fewer layers share the view.
+          ctx.globalAlpha = (0.09 + 0.26 * Math.max(0, 1 - (N - from - 12) / 48)) * strength;
+          ctx.strokeStyle = faint;
+          ctx.beginPath();
+          branches.forEach(function (b) {
+            var hub = lay(b.hub.x, b.hub.y, m);
+            ctx.moveTo(centre[0], centre[1]);
+            ctx.lineTo(hub[0], hub[1]);
+          });
+          live.forEach(function (t) { spoke(t, m); });
+          ctx.stroke();
+          branches.forEach(function (b) {
+            if (!b.by[m]) return;
+            var hub = lay(b.hub.x, b.hub.y, m);
+            ctx.globalAlpha = 0.8 * strength;
+            ctx.strokeStyle = ctx.fillStyle = b.colour;
+            ctx.beginPath();
+            ctx.moveTo(centre[0], centre[1]);
+            ctx.lineTo(hub[0], hub[1]);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.ellipse(hub[0], hub[1], 4, Math.max(4 * squash, px), 0, 0, 2 * Math.PI);
+            ctx.fill();
+          });
+          order.forEach(function (t) {
+            var n = t.by[m];
+            if (!n) return;
+            var alpha = (t.dim ? 0.12 : 1) * strength, r = Math.max(1.6, n / most * wide * 0.5);
+            ctx.strokeStyle = ctx.fillStyle = t.colour;
+            ctx.globalAlpha = alpha * 0.8;
+            ctx.lineWidth = Math.max(px, 1);
+            ctx.beginPath();
+            spoke(t, m);
+            ctx.stroke();
+            ctx.globalAlpha = alpha;
+            t.nodes.forEach(function (dot) {
+              if (!dot.on) return;
+              var at = lay(dot.x, dot.y, m);
+              ctx.beginPath();
+              ctx.ellipse(at[0], at[1], r, Math.max(r * squash, px), 0, 0, 2 * Math.PI);
+              ctx.fill();
+            });
+          });
+        }
+        if (kind === "stack") {
+          for (var month = from; month < N; month++) layer(month, slice >= 0 && month !== slice ? 0.3 : 1);
+        }
+        if (kind !== "stack") order.forEach(function (t) {
           var alpha = t.dim ? 0.1 : 1;
           if (t.cells.length && t.cells[t.cells.length - 1][0] >= from) {
             // A hairline over the thing's whole life, so a quiet stretch still reads as one tube.
@@ -409,7 +504,8 @@
           ctx.strokeStyle = fg;
           ctx.lineWidth = 1.5 * px;
           ctx.stroke();
-          order.forEach(function (t) {
+          if (kind === "stack") layer(slice, 1);
+          else order.forEach(function (t) {
             if (t.by[slice]) slabAt(t, [slice, t.by[slice]], t.dim ? 0.25 : 1);
           });
         }
@@ -456,7 +552,7 @@
           ctx.fillStyle = ctx.strokeStyle = t.colour;
           ctx.lineWidth = px;
           ctx.beginPath();
-          ctx.arc(t.sx, t.top, 2.5, 0, 2 * Math.PI);
+          ctx.arc(t.nx, t.ntop, 2.5, 0, 2 * Math.PI);
           if (t.cells.length) ctx.fill(); else ctx.stroke();
         });
         var rank = function (t) {
@@ -467,9 +563,9 @@
           if (!chosen && (focused || (slice >= 0 ? !t.by[slice] : !t.total))) return;
           var text = slice >= 0 && t.by[slice] ? t.name + " " + count(t.by[slice]) : t.name;
           ctx.font = (chosen ? "700 " : "") + "12px " + family;
-          var width = ctx.measureText(text).width, left = t.sx >= cx, x = left ? t.sx + 7 : t.sx - 7 - width;
-          var held = fits(x - 2, t.top - 9, width + 4, 14);
-          if (!held && t === hover) held = { x0: x - 2, y0: t.top - 16, x1: x + width + 2, y1: t.top - 2 };
+          var width = ctx.measureText(text).width, left = t.nx >= cx, x = left ? t.nx + 7 : t.nx - 7 - width;
+          var held = fits(x - 2, t.ntop - 9, width + 4, 14);
+          if (!held && t === hover) held = { x0: x - 2, y0: t.ntop - 16, x1: x + width + 2, y1: t.ntop - 2 };
           if (!held) return;
           if (t === hover) {
             // The pointed-at name is always drawn, on a patch of the page's colour, over whatever is there.
@@ -477,7 +573,7 @@
             ctx.fillStyle = ground;
             ctx.fillRect(held.x0, held.y0, held.x1 - held.x0, held.y1 - held.y0);
           }
-          write(text, x, t.top - 9, fg);
+          write(text, x, t.ntop - 9, fg);
           spots.push({ box: held, tube: t });
         });
         ctx.globalAlpha = 1;
@@ -527,16 +623,21 @@
         schedule();
       }
       function show(view) {
-        on = view === "time";
-        box.setAttribute("data-view", on ? "time" : "disc");
-        discButton.classList.toggle("ws-chip--active", !on);
-        timeButton.classList.toggle("ws-chip--active", on);
-        discButton.setAttribute("aria-pressed", String(!on));
-        timeButton.setAttribute("aria-pressed", String(on));
+        on = view !== "disc";
+        if (on) kind = view;
+        box.setAttribute("data-view", view);
+        [[discButton, "disc"], [stackButton, "stack"], [timeButton, "tubes"]].forEach(function (pair) {
+          pair[0].classList.toggle("ws-chip--active", pair[1] === view);
+          pair[0].setAttribute("aria-pressed", String(pair[1] === view));
+        });
+        canvas.setAttribute("aria-label", kind === "stack" ?
+          "The picture stacked once a month through time, lit where a thing had " + unit + " that month" :
+          "Each thing as a tube through time, one slab a month, as wide as that month's " + unit);
         schedule();
       }
       discButton.addEventListener("click", function () { show("disc"); });
-      timeButton.addEventListener("click", function () { show("time"); });
+      stackButton.addEventListener("click", function () { show("stack"); });
+      timeButton.addEventListener("click", function () { show("tubes"); });
       slider.addEventListener("input", function () {
         slice = +slider.value;
         shown.textContent = monthName(slice);

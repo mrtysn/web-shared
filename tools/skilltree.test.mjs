@@ -220,17 +220,17 @@ const time = () => evaluate(`(() => { const box = document.querySelector(".ws-sk
     turn: document.querySelector(".ws-skilltree__wheel").getAttribute("transform") }; })()`);
 const press = (label) => evaluate(`[...document.querySelectorAll(".ws-skilltree button")].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
 
-test("the Time button swaps the picture for its history without moving anything, and Disc swaps back", async () => {
+test("the Tubes button swaps the picture for its history without moving anything, and Disc swaps back", async () => {
   await load();
   let t = await time();
   assert.equal(t.view, "disc");
   assert.equal(t.canvas, "none", "the history shows before it is asked for");
   assert.equal(t.seen, "hidden", "the readout shows in the disc view");
   const height = t.height;
-  await press("Time");
+  await press("Tubes");
   await sleep(150);
   t = await time();
-  assert.equal(t.view, "time");
+  assert.equal(t.view, "tubes");
   assert.equal(t.svg, "none", "the picture still shows under the history");
   assert.ok(t.painted > 500, `the history painted ${t.painted} pixels`);
   assert.equal(t.height, height, "the box changed height with the view");
@@ -243,7 +243,7 @@ test("the Time button swaps the picture for its history without moving anything,
 
 test("in the history a drag turns and tilts, a click on a tube marks its thing without following its link, and the marks are the picture's", async () => {
   await load();
-  await press("Time");
+  await press("Tubes");
   await sleep(150);
   const mid = await evaluate(`(() => { const r = document.querySelector("canvas.ws-skilltree__time").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await mouse("mouseMoved", mid[0] + 150, mid[1] + 150, { buttons: 0 });
@@ -273,7 +273,7 @@ test("in the history a drag turns and tilts, a click on a tube marks its thing w
 
 test("the slider lights one month and reads it out, Every month lets go of it, and a span keeps only the last years", async () => {
   await load();
-  await press("Time");
+  await press("Tubes");
   await evaluate(`(() => { const r = document.querySelector(".ws-skilltree__timebar input"); r.value = 24; r.dispatchEvent(new Event("input")); })()`);
   await sleep(150);
   let t = await time();
@@ -293,4 +293,32 @@ test("the slider lights one month and reads it out, Every month lets go of it, a
   t = await time();
   assert.equal(t.slice, -1);
   assert.match(t.readout, /^All time: 62 commits/);
+});
+
+test("the Stack button draws the picture once a month, lit where a thing was active, and shares the month, the span and the marks with the tubes", async () => {
+  await load();
+  await press("Tubes");
+  await sleep(150);
+  const tubes = (await time()).painted;
+  await press("Stack");
+  await sleep(150);
+  let t = await time();
+  assert.equal(t.view, "stack");
+  assert.equal(t.svg, "none");
+  assert.ok(t.painted > 500 && t.painted !== tubes, `the stack painted ${t.painted} pixels, the tubes ${tubes}`);
+  assert.equal(await evaluate(`[...document.querySelectorAll(".ws-skilltree__views button")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent).join()`), "Stack");
+  await evaluate(`(() => { const r = document.querySelector(".ws-skilltree__timebar input"); r.value = 24; r.dispatchEvent(new Event("input")); })()`);
+  await sleep(150);
+  assert.equal((await time()).readout, "Nov 2026: 40 commits in 1 thing: east 40");
+  const at = await evaluate(`document.querySelector(".ws-skilltree").wsTubeAt("east")`);
+  await mouse("mouseMoved", at.x, at.y + 4, { buttons: 0 });
+  await mouse("mousePressed", at.x, at.y + 4);
+  await mouse("mouseReleased", at.x, at.y + 4);
+  await sleep(100);
+  assert.equal((await time()).picked, "#opened", "a click where the thing stands in the stack did not mark it");
+  await press("Tubes");
+  await sleep(100);
+  t = await time();
+  assert.equal(t.slice, 24, "the month was let go of on the way to the tubes");
+  assert.equal(t.picked, "#opened");
 });
