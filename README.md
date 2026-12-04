@@ -55,8 +55,9 @@ Chrome at 375 and 1280 px, light and dark:
 `node --test tools/skilltree.test.mjs` drives `src/skilltree.js` (the script that lets a
 `.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input. A picture whose box also
 holds its history (`<script type="application/json" class="ws-skilltree__history">`, counts by month for each
-named thing) gets a second view from the same script: the wheel laid flat with time rising from it, each
-thing a tube that can be marked, and a slider that lights one month. The script's opening comment has the format.
+named thing) gets two more views from the same script, the wheel laid flat with time rising from it: Stack
+draws the picture once a month, lit where a thing was active, and Tubes draws each thing as a tube. In both a
+thing can be marked and a slider lights one month. The script's opening comment has the format.
 
 ## Using it in a project
 
