@@ -1,5 +1,7 @@
-/* Font picker: a floating menu on every page that swaps --font-p and --font-h for a system font and
-   remembers the choice. page-vendor appends this file to page.js. */
+/* Font picker: a menu that swaps --font-p and --font-h for a system font and remembers the choice.
+   It sits in a closed "Settings" disclosure at the foot of the contents column (or at the end of a
+   page without one), so it never covers the text, and it lets go of focus once used, so returning to
+   the tab never leaves the arrow keys changing the font. page-vendor appends this file to page.js. */
 (function () {
   var KEY = "ws-font";
   var CHOICES = [
@@ -48,9 +50,15 @@
       style.textContent = "@media print{[data-ws-screen-only]{display:none!important}}";
       document.head.appendChild(style);
     }
-    var bar = document.createElement("div");
-    bar.className = "ws-fontpick";
-    bar.setAttribute("data-ws-screen-only", "");
+    var box = document.createElement("details");
+    box.className = "ws-settings";
+    box.setAttribute("data-ws-screen-only", "");
+    var summary = document.createElement("summary");
+    summary.textContent = "Settings";
+    // A mouse click leaves no focus behind (keyboard activation, detail 0, keeps it).
+    summary.addEventListener("click", function (event) {
+      if (event.detail > 0) setTimeout(function () { summary.blur(); }, 0);
+    });
     var label = document.createElement("label");
     label.textContent = "Font ";
     var select = document.createElement("select");
@@ -64,10 +72,13 @@
     select.addEventListener("change", function () {
       apply(select.value);
       remember(select.value);
+      select.blur();
     });
     label.appendChild(select);
-    bar.appendChild(label);
-    document.body.insertBefore(bar, document.body.firstChild);
+    box.appendChild(summary);
+    box.appendChild(label);
+    var toc = document.querySelector(".ws-toc");
+    (toc || document.body).appendChild(box);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
   else build();

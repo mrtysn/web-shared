@@ -2414,37 +2414,70 @@ body.ws-deck > main > section.ws-slide--quote cite {
   }
 }
 
-/* The font picker that src/font-picker.js adds as the first child of <body>. */
-.ws-fontpick {
-  position: fixed;
-  top: 0.5rem;
-  right: 0.75rem;
-  z-index: 20;
-  padding: 0.15rem 0.5rem;
-  border: var(--border);
-  border-radius: 0.4rem;
-  background: var(--clight);
-  color: var(--cdark);
+/* The settings that src/font-picker.js adds, closed, at the foot of the contents column (or at the
+   end of <body> on a page without one): in the flow, never over the text. */
+.ws-settings,
+.ws-settings[open] {
+  width: auto;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  overflow: visible;
+  outline: 0;
+  border-radius: 0;
   font: 12px/1.4 system-ui, sans-serif;
+  color: var(--cdark);
 }
-.ws-fontpick:hover,
-.ws-fontpick:focus-within {
-  border-color: var(--clink);
+body > .ws-settings {
+  max-width: var(--width);
+  margin: 2rem auto 1rem;
 }
-.ws-fontpick select {
+.ws-settings summary,
+.ws-settings summary:hover,
+.ws-settings[open] summary {
+  box-shadow: none;
+  filter: none;
+  color: var(--cdark);
+}
+.ws-settings summary {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+  cursor: pointer;
+  list-style: none;
+}
+.ws-settings summary::-webkit-details-marker {
+  display: none;
+}
+.ws-settings summary::before {
+  content: "\25B8\00A0";
+}
+.ws-settings[open] summary::before {
+  content: "\25BE\00A0";
+}
+.ws-settings summary:hover,
+.ws-settings summary:focus-visible {
+  color: var(--clink);
+}
+.ws-settings label {
+  display: block;
+  margin-top: 0.3rem;
+}
+.ws-settings select {
   margin-left: 0.25rem;
-  border: 0;
-  background: transparent;
-  color: inherit;
+  min-height: 24px;
+  border: var(--border);
+  border-radius: 0.3rem;
+  background: var(--clight);
+  color: var(--cfg);
   font: inherit;
 }
 @media (max-width: 40rem) {
-  .ws-fontpick {
-    display: none;
+  .ws-settings select {
+    font-size: 16px;
   }
 }
 @media print {
-  .ws-fontpick {
+  .ws-settings {
     display: none;
   }
 }
