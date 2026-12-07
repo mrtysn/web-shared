@@ -79,6 +79,11 @@
     box.appendChild(label);
     var toc = document.querySelector(".ws-toc");
     (toc || document.body).appendChild(box);
+    // The menu opened and closed without a pick keeps focus; leaving the tab lets go of it, so the
+    // browser has nothing to put focus back on when the tab is shown again.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden && box.contains(document.activeElement)) document.activeElement.blur();
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
   else build();

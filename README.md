@@ -21,8 +21,10 @@ projects. Consumed as a **git submodule**, not an npm install.
 - `src/font-picker.js` — a font menu that swaps those two properties for a system font and remembers
   the choice in `localStorage`. It sits in a closed "Settings" disclosure (`.ws-settings`) at the foot
   of the contents column, or at the end of a page without one, so it never covers the text; it lets go
-  of focus once used, so a tab switched back to never has the arrow keys changing the font.
-  `page-vendor` appends it to `page.js`; deck pages and app pages (`ws-app`) get no menu.
+  of focus once used, and when its tab is hidden, so a tab switched back to never has the arrow keys
+  changing the font. `page-vendor` appends it to `page.js`; deck pages and app pages (`ws-app`) get no
+  menu. After changing it, run `FIREFOX=<a Firefox binary> python3 tools/firefox_font_picker_check.py`:
+  headless Firefox with real pointer and key input checks its place, its focus and a tab switch.
 - `src/view-width.js` — on a local page (localhost or `file://`), a corner button that switches between
   the window's width and the page in a 390 px frame, so the phone layout is one click away. It does
   nothing on a deployed site. A Vite site imports it: `import "<web-shared>/src/view-width.js"`.
