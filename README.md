@@ -101,7 +101,11 @@ there reaches new pages at once and reaches each site when the site bumps its po
 `project-lifecycle page-vendor` writes `ws/page.css` (the stylesheets above, fonts as data URIs) and
 `ws/page.js` (`page.js` then `font-picker.js`) at the root of each repo that holds pages; the pages link
 them by a relative path and keep only their content and palette. A style change here reaches a repo
-when `page-restyle` or `page-new` next refreshes its `ws/`.
+when its `ws/` is refreshed, and no page is rebuilt: after changing anything under `src/`, run
+`project-lifecycle page-vendor --all <the folder holding the repos>` (it refreshes every repo's `ws/`,
+commits and pushes the files in repos the owner has, and reports a hand-edited copy as failed;
+`--check` lists what is behind). `page-restyle` and `page-new` also refresh the `ws/` of the repo they
+write into. The `/sync-repos` skill runs the same command whenever it pulls this repo.
 
 ## Palettes
 
