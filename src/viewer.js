@@ -4,6 +4,9 @@
    pictures, wrapping at the ends. Esc, the close button or a click beside the picture closes it, and
    focus goes back to what opened it. The large picture is the href of the link around a picture,
    else the picture itself; the caption is its figure's figcaption, else its title, else its alt.
+   A picture outside any gallery whose link points at an image file (.png, .jpg, .webp and the like)
+   opens the same way, stepping through the other such linked pictures of its section (or article,
+   main, the page): a picture is never shown by leaving the page for the bare file.
    A click with a modifier key or another button keeps the link's own behaviour. The viewer is one
    native <dialog> made on first use, and the click is caught on the document, so a gallery added
    later (a single-page app's next route) needs no setup. A Vite site imports it:
@@ -13,6 +16,14 @@
   window.wsViewer = true;
 
   var GALLERY = ".ws-gallery, [data-ws-viewer]";
+  var IMAGE_HREF = /\.(png|jpe?g|gif|webp|avif|svg)([?#]|$)/i;
+  // The pictures of a scope whose link points at an image file: the gallery a bare linked picture
+  // belongs to.
+  function linkedPictures(scope) {
+    return Array.prototype.slice.call(scope.querySelectorAll("a[href] img")).filter(function (img) {
+      return IMAGE_HREF.test(img.closest("a[href]").getAttribute("href"));
+    });
+  }
   // A pointer that moves this far sideways, and further sideways than up or down, is a swipe.
   var SWIPE_PX = 40;
 
@@ -193,9 +204,9 @@
     });
   }
 
-  function open(gallery, pic) {
+  function open(gallery, pic, list) {
     build();
-    items = Array.prototype.slice.call(gallery.querySelectorAll("img"));
+    items = list || Array.prototype.slice.call(gallery.querySelectorAll("img"));
     opener = pic.closest("a[href]") || pic;
     dialog.toggleAttribute("data-single", items.length < 2);
     show(items.indexOf(pic));
@@ -208,11 +219,18 @@
     var t = e.target;
     if (!(t instanceof Element) || (dialog && dialog.contains(t))) return;
     var gallery = t.closest(GALLERY);
-    if (!gallery) return;
     var link = t.closest("a[href]");
     var pic = t.closest("img") || (link && link.querySelector("img"));
-    if (!pic || !gallery.contains(pic)) return;
+    if (!pic) return;
+    if (gallery) {
+      if (!gallery.contains(pic)) return;
+      e.preventDefault();
+      open(gallery, pic);
+      return;
+    }
+    if (!link || !IMAGE_HREF.test(link.getAttribute("href"))) return;
+    var scope = pic.closest("section, article, main") || document.body;
     e.preventDefault();
-    open(gallery, pic);
+    open(scope, pic, linkedPictures(scope));
   });
 })();

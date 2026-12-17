@@ -38,7 +38,8 @@ projects. Consumed as a **git submodule**, not an npm install.
 - `src/viewer.js` — a picture viewer for galleries: a click on a picture inside `.ws-gallery` or any
   element with `data-ws-viewer` opens it large over the page (the href of the link around it, else
   the picture), captioned, with ←/→, swipes and side buttons stepping through that gallery; Esc or a
-  click beside it closes. Its styles come with it. A Vite site imports it:
+  click beside it closes. A picture outside a gallery whose link points at an image file opens
+  the same way, stepping through its section's other linked pictures. Its styles come with it. A Vite site imports it:
   `import "<web-shared>/src/viewer.js"`.
 - `src/components/` — domain-agnostic primitives: `Card`, `Grid`, `Toolbar`,
   `Stats`, `Tag`, `Badge`.
