@@ -194,6 +194,13 @@
   function show(i) {
     at = (i + items.length) % items.length;
     var pic = items[at];
+    // A link can point at a file that is not there (a page bundled for publishing carries its
+    // pictures inline, while the links around them still name the files): then the picture shows
+    // from its own src instead of as a broken image.
+    big.onerror = function () {
+      var own = pic.currentSrc || pic.src;
+      if (own && big.src !== own) big.src = own;
+    };
     big.src = source(pic);
     big.alt = pic.alt || "";
     caption.textContent = text(pic);
