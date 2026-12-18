@@ -25,6 +25,12 @@ projects. Consumed as a **git submodule**, not an npm install.
   changing the font. `page-vendor` appends it to `page.js`; deck pages and app pages (`ws-app`) get no
   menu. After changing it, run `FIREFOX=<a Firefox binary> python3 tools/firefox_font_picker_check.py`:
   headless Firefox with real pointer and key input checks its place, its focus and a tab switch.
+- `src/highlight.js` — code colouring, offline, no library: a `<pre><code class="language-NAME">` block (python, ts, tsx,
+  js, jsx, sql, json, bash, yaml) is coloured in place with the `--ws-tone-N` tokens, and `language-diff` reads a
+  unified diff: green added lines, red removed, muted context, set-apart file and hunk headers, the `+`/`-` kept in
+  the text, and the code inside coloured by the language of the file the header names (or a second class,
+  `class="language-diff language-python"`). A block with no `language-*` class is left alone, and a page with none adds
+  no style. `page-vendor` appends it to `page.js`. Tests: `node --test tools/highlight.test.mjs` (Chrome).
 - `src/view-width.js` — on a local page (localhost or `file://`), a corner button that switches between
   the window's width and the page in a 390 px frame, so the phone layout is one click away. It does
   nothing on a deployed site. A Vite site imports it: `import "<web-shared>/src/view-width.js"`.

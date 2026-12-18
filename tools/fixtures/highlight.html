@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Highlight fixture</title>
+<link rel="stylesheet" href="../../src/styles/classless.css">
+<link rel="stylesheet" href="../../src/styles/components.css">
+<script src="../../src/page.js"></script>
+<script src="../../src/highlight.js"></script>
+</head>
+<body>
+<main>
+<h1>Highlight fixture</h1>
+<h2>Python diff</h2>
+<pre><code id="py" class="language-diff">diff --git a/app/billing.py b/app/billing.py
+index 1111111..2222222 100644
+--- a/app/billing.py
++++ b/app/billing.py
+@@ -10,7 +10,8 @@ class Invoice:
+     def total(self, rate: float = 1.5) -&gt; float:
+-        # old comment
+-        return sum(line.amount for line in self.lines)
++        """Sum the lines
++        with the rate."""
++        return round(sum(line.amount for line in self.lines) * rate, 2)
+ 
+     @property
+     def label(self):
+         return f"invoice {self.id}"
+</code></pre>
+<h2>TSX diff</h2>
+<pre><code id="tsx" class="language-diff">--- a/web/Panel.tsx
++++ b/web/Panel.tsx
+@@ -1,5 +1,6 @@
+ import { useState } from "react";
+-const Panel = ({ title }: { title: string }) =&gt; &lt;h2 className="t">{title}&lt;/h2&gt;;
++/* a block
++   comment */
++export const Panel = ({ title }: { title: string }) =&gt; &lt;Heading level={2}&gt;{title}&lt;/Heading&gt;;
+ export default Panel;
+\ No newline at end of file
+</code></pre>
+<h2>Other languages</h2>
+<pre><code id="sql" class="language-sql">select id, count(*) from invoices where state = 'open' -- open ones
+order by id limit 10;</code></pre>
+<pre><code id="json" class="language-json">{"name": "x", "n": 3, "ok": true}</code></pre>
+<pre><code id="yaml" class="language-yaml">name: build  # the job
+steps: [1, 2]</code></pre>
+<pre><code id="bash" class="language-bash">if [ -n "$HOME" ]; then echo $HOME --flag; fi # done</code></pre>
+<pre><code id="plain">select 1 from nowhere</code></pre>
+<pre><code id="unknown" class="language-cobol">DISPLAY "HI".</code></pre>
+<pre><code id="hint" class="language-diff language-python">@@ -1,2 +1,2 @@
+-x = None
++x = "a"
+ y = 2
+</code></pre>
+</main>
+</body>
+</html>
