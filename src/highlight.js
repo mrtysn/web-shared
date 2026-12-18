@@ -282,29 +282,31 @@
     }
   }
 
+  function ink(n) { return "color-mix(in oklab, var(--ws-tone-" + n + ") 52%, var(--cfg))"; }
   var CSS = [
     "pre > code.ws-hl-diff { display: block; }",
     ".ws-dl { display: block; }",
     // A band reaches the block's edges: the block pads 0.8em, a band takes it back and puts it inside.
     ".ws-hl-diff .ws-dl { margin: 0 -0.8em; padding: 0 0.8em; }",
-    ".ws-dl--add { background: color-mix(in oklab, var(--ws-good) 20%, var(--clight)); }",
-    ".ws-dl--del { background: color-mix(in oklab, var(--ws-bad) 20%, var(--clight)); }",
+    // A long line wraps under its code, not under its + or -.
+    ".ws-dl--add, .ws-dl--del, .ws-dl--ctx { padding-left: calc(0.8em + 1ch); text-indent: -1ch; }",
+    ".ws-dl--add { background: color-mix(in oklab, var(--ws-good) 24%, var(--clight)); }",
+    ".ws-dl--del { background: color-mix(in oklab, var(--ws-bad) 24%, var(--clight)); }",
     ".ws-dl--ctx { color: var(--cdark); }",
-    ".ws-dl--hunk { color: var(--cdark); background: color-mix(in oklab, var(--clink) 14%, var(--clight)); }",
+    ".ws-dl--hunk { color: color-mix(in oklab, var(--cdark) 60%, var(--cfg)); background: color-mix(in oklab, var(--clink) 14%, var(--clight)); }",
     ".ws-dl--file { color: var(--cfg); font-weight: 700; background: color-mix(in oklab, var(--cfg) 12%, var(--clight)); }",
     ".ws-dl--note { color: var(--cdark); font-style: italic; }",
-    ".ws-dl--add .ws-dm { color: var(--ws-good); font-weight: 700; }",
-    ".ws-dl--del .ws-dm { color: var(--ws-bad); font-weight: 700; }",
-    ".ws-hl-k { color: var(--ws-tone-5); }",
-    ".ws-hl-s { color: var(--ws-tone-4); }",
-    ".ws-hl-c { color: var(--cdark); font-style: italic; }",
-    ".ws-hl-n { color: var(--ws-tone-3); }",
-    ".ws-hl-f { color: var(--ws-tone-3); }",
-    ".ws-hl-t { color: var(--ws-tone-7); }",
-    ".ws-hl-l { color: var(--ws-tone-6); }",
-    ".ws-hl-m { color: var(--ws-tone-6); }",
-    ".ws-hl-p { color: var(--ws-tone-3); }",
-    ".ws-hl-g { color: var(--ws-tone-1); }"
+    // The tone colours are measured on the page; a band tints what sits under them, so each is pulled
+    // toward the text colour until it reads on the tinted band as well.
+    ".ws-dl--add .ws-dm { color: color-mix(in oklab, var(--ws-good) 55%, var(--cfg)); font-weight: 700; }",
+    ".ws-dl--del .ws-dm { color: color-mix(in oklab, var(--ws-bad) 55%, var(--cfg)); font-weight: 700; }",
+    ".ws-hl-k { color: " + ink("5") + "; }",
+    ".ws-hl-s { color: " + ink("4") + "; }",
+    ".ws-hl-c { color: color-mix(in oklab, var(--cdark) 70%, var(--cfg)); font-style: italic; }",
+    ".ws-hl-n, .ws-hl-f, .ws-hl-p { color: " + ink("3") + "; }",
+    ".ws-hl-t { color: " + ink("7") + "; }",
+    ".ws-hl-l, .ws-hl-m { color: " + ink("6") + "; }",
+    ".ws-hl-g { color: " + ink("1") + "; }"
   ].join("\n");
 
   function start() {
