@@ -791,8 +791,11 @@ body.ws-wide {
   gap: 6px;
   margin: 1rem 0;
 }
-.ws-bar {
+/* Without data-tone only: set on every bar, the default would win over the tone. */
+.ws-bar:not([data-tone]) {
   --ws-tone: var(--cemph);
+}
+.ws-bar {
   position: relative;
   display: flex;
   justify-content: space-between;
