@@ -254,6 +254,8 @@ async function load(url, width, scheme) {
   const loaded = once("Page.loadEventFired");
   const nav = await send("Page.navigate", { url });
   if (nav.errorText) throw new Error(`could not load ${url}: ${nav.errorText}`);
+  // The same address with a "#" is a move within the page: no load event, and the last look's state stays.
+  if (!nav.loaderId) await send("Page.reload");
   await Promise.race([loaded, sleep(15000)]);
   const type = await evaluate("document.contentType");
   if (!/html/.test(type)) throw new Error(`${url} answered ${type}, not an HTML page`);

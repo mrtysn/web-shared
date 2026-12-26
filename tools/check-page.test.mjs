@@ -33,6 +33,13 @@ test("a page with none passes at both widths", () => {
   assert.deepEqual(report.map((r) => r.width), [375, 1280]);
 });
 
+test("an address with a # is loaded afresh for each look, without waiting for a load that never comes", () => {
+  const url = `file://${join(here, "fixtures", "good.html")}#part`;
+  const start = Date.now();
+  execFileSync("node", [join(here, "check-page.mjs"), "--json", url], { encoding: "utf8" });
+  assert.ok(Date.now() - start < 14000, `took ${Date.now() - start} ms`);
+});
+
 test("a page that is not HTML cannot be checked", () => {
   const { code } = check("../check-page.mjs");
   assert.equal(code, 2);
