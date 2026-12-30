@@ -73,6 +73,62 @@ document.addEventListener("DOMContentLoaded", function () {
   mark();
 });
 
+/* A wrapping table (.ws-table--wrap) with many columns would otherwise squeeze each one until a price
+   breaks from its shop. Every column gets a floor: about the width of its longest line, up to 20ch,
+   so short values stay on one line and sentences wrap at a readable width. The table scrolls sideways
+   when the floors add up to more than the page. */
+document.addEventListener("DOMContentLoaded", function () {
+  var CAP = 20;
+  [].forEach.call(document.querySelectorAll("table.ws-table--wrap"), function (table) {
+    var floors = [];
+    function eachCell(run) {
+      [].forEach.call(table.rows, function (row) {
+        var column = 0;
+        [].forEach.call(row.cells, function (cell) {
+          if (cell.colSpan === 1) run(cell, column);
+          column += cell.colSpan;
+        });
+      });
+    }
+    if (table.rows.length && table.rows[0].cells.length < 4) return;
+    eachCell(function (cell, column) {
+      var longest = cell.innerText.split("\n").reduce(function (max, line) {
+        return Math.max(max, line.trim().length);
+      }, 0);
+      floors[column] = Math.max(floors[column] || 0, Math.min(Math.ceil(longest * 0.85), CAP));
+    });
+    eachCell(function (cell, column) { cell.style.minWidth = floors[column] + "ch"; });
+  });
+});
+
+/* The contents column can be put away, giving the text its width; the choice is remembered. A tool
+   for the person at the screen: an automated browser gets no button, and print hides the column. */
+document.addEventListener("DOMContentLoaded", function () {
+  var toc = document.querySelector("body.ws-doc > nav.ws-toc");
+  if (!toc || navigator.webdriver) return;
+  var KEY = "ws-toc-hidden";
+  var button = document.createElement("button");
+  button.type = "button";
+  button.className = "ws-toc-toggle";
+  function show(hidden) {
+    document.body.classList.toggle("ws-toc-hidden", hidden);
+    button.textContent = hidden ? "»" : "«";
+    button.title = hidden ? "Show contents" : "Hide contents";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-expanded", String(!hidden));
+  }
+  button.addEventListener("click", function (event) {
+    var hidden = !document.body.classList.contains("ws-toc-hidden");
+    try { localStorage.setItem(KEY, hidden ? "1" : ""); } catch (e) {}
+    show(hidden);
+    if (event.detail > 0) button.blur();
+  });
+  var saved = "";
+  try { saved = localStorage.getItem(KEY) || ""; } catch (e) {}
+  toc.insertBefore(button, toc.firstChild);
+  show(saved === "1");
+});
+
 /* A link to a place on this page that a filter is hiding clears the filters first, so the jump
    lands: pressed chips are released and a table's filter box is emptied. */
 document.addEventListener("click", function (event) {

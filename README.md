@@ -14,7 +14,8 @@ projects. Consumed as a **git submodule**, not an npm install.
 - `src/styles/house-font.css` + `src/fonts/` — Ubuntu (300, 400, 700) as the default `--font-p`/`--font-h`,
   self-hosted; `page-new` inlines the files as data URIs. A palette's own `--font-p` wins over it.
 - `src/page.js` — the runtime every page needs: theme from the reader's preference, links in a new tab, a Copy button on every code block in `<main>` (`.ws-no-copy` opts out),
-  contents highlight, and sortable headers plus a row filter on every table in `<main>` (`.ws-static` opts out).
+  contents highlight, a button that puts the contents column away, a width floor for each column of a
+  `.ws-table--wrap` table, and sortable headers plus a row filter on every table in `<main>` (`.ws-static` opts out).
   On a page whose `<html>` carries `data-ws-tasks="tick"` (`page-new --tickable`), task-list boxes can be
   ticked: ticks are kept in `localStorage` under the page's path and the line's text, and the contents
   column shows "N of M done". A box ticked in the page's source stays ticked and read-only.
@@ -31,9 +32,10 @@ projects. Consumed as a **git submodule**, not an npm install.
   the text, and the code inside coloured by the language of the file the header names (or a second class,
   `class="language-diff language-python"`). A block with no `language-*` class is left alone, and a page with none adds
   no style. `page-vendor` appends it to `page.js`. Tests: `node --test tools/highlight.test.mjs` (Chrome).
-- `src/view-width.js` — on a local page (localhost or `file://`), a corner button that switches between
-  the window's width and the page in a 390 px frame, so the phone layout is one click away. It does
-  nothing on a deployed site. A Vite site imports it: `import "<web-shared>/src/view-width.js"`.
+- `src/view-width.js` — on a local page (localhost or `file://`), a "View" menu in the Settings box
+  (a corner button on a page without one) that switches between the window's width and the page in a
+  390 px frame, so the phone layout is one click away. It does nothing on a deployed site.
+  `page-vendor` appends it to `page.js`. A Vite site imports it: `import "<web-shared>/src/view-width.js"`.
 
   **Screen-only controls.** The font menu and the width button are tools for the person at the screen,
   never part of the page. Each carries `data-ws-screen-only`, adds one print rule that hides that
@@ -106,7 +108,7 @@ there reaches new pages at once and reaches each site when the site bumps its po
 ## How agent-written pages get this
 
 `project-lifecycle page-vendor` writes `ws/page.css` (the stylesheets above, fonts as data URIs) and
-`ws/page.js` (`page.js` then `font-picker.js`) at the root of each repo that holds pages; the pages link
+`ws/page.js` (`page.js`, `font-picker.js`, `view-width.js`, then the other scripts) at the root of each repo that holds pages; the pages link
 them by a relative path and keep only their content and palette. A style change here reaches a repo
 when its `ws/` is refreshed, and no page is rebuilt: after changing anything under `src/`, run
 `project-lifecycle page-vendor --all <the folder holding the repos>` (it refreshes every repo's `ws/`,

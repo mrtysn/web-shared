@@ -1,5 +1,5 @@
-/* View width: on a local page (localhost, 127.0.0.1, ::1 or file://), a small button in the bottom
-   right corner switches between the page at the window's width and the page in a 390 px frame, a
+/* View width: on a local page (localhost, 127.0.0.1, ::1 or file://), a "View" menu in the Settings
+   box (or, on a page without one, a small button in the bottom right corner) switches between the page at the window's width and the page in a 390 px frame, a
    phone's width. Breakpoints follow the window, not an element, so the narrow view loads the same
    address in an iframe of that width; the copy inside the frame shows no button. The choice lasts
    for the tab (sessionStorage). The copy inside the frame keeps the window's address and title in step
@@ -8,13 +8,15 @@
 (function () {
   var host = location.hostname;
   var local = location.protocol === "file:" || host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  if (!local) return;
+  // A page may take this file twice: inside page.js and again by name.
+  if (!local || window.wsViewWidth) return;
+  window.wsViewWidth = true;
 
   if (window.self !== window.top) {
     var outer;
     try {
       outer = window.parent;
-      if (!outer.document.querySelector(".ws-view-width")) return;
+      if (!outer.wsViewWidth) return;
     } catch (e) {
       return;
     }
@@ -52,6 +54,7 @@
   var KEY = "ws-view-width";
   var NARROW = 390;
   var frame = null;
+  var choice = null; // the "View" menu in the Settings box, on a page that has one
 
   var button = document.createElement("button");
   button.type = "button";
@@ -83,6 +86,11 @@
       frame = null;
       document.documentElement.style.overflow = "";
     }
+    // With a Settings box the corner button shows only over the phone frame, which hides that box.
+    if (choice) {
+      choice.value = narrow ? "mobile" : "desktop";
+      button.hidden = !narrow;
+    }
     // The label says what a click will do, and the tooltip says it in full.
     button.textContent = narrow ? "switch to full width" : "switch to phone width";
     button.title = narrow
@@ -90,15 +98,36 @@
       : "Show this page in a " + NARROW + " px frame, the width of a phone";
   }
 
-  button.addEventListener("click", function () {
-    var narrow = !frame;
+  function pick(narrow) {
     try {
       sessionStorage.setItem(KEY, narrow ? "narrow" : "wide");
     } catch (e) {}
     show(narrow);
-  });
+  }
+
+  button.addEventListener("click", function () { pick(!frame); });
 
   function start() {
+    var classes = document.body.classList;
+    if (classes.contains("ws-deck") || classes.contains("ws-app")) return;
+    var box = document.querySelector(".ws-settings");
+    if (box) {
+      var label = document.createElement("label");
+      label.textContent = "View ";
+      choice = document.createElement("select");
+      [["desktop", "Desktop"], ["mobile", "Mobile"]].forEach(function (pair) {
+        var option = document.createElement("option");
+        option.value = pair[0];
+        option.textContent = pair[1];
+        choice.appendChild(option);
+      });
+      choice.addEventListener("change", function () {
+        pick(choice.value === "mobile");
+        choice.blur();
+      });
+      label.appendChild(choice);
+      box.appendChild(label);
+    }
     document.body.appendChild(button);
     var saved = null;
     try {
