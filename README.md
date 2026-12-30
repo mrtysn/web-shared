@@ -32,7 +32,7 @@ projects. Consumed as a **git submodule**, not an npm install.
   the text, and the code inside coloured by the language of the file the header names (or a second class,
   `class="language-diff language-python"`). A block with no `language-*` class is left alone, and a page with none adds
   no style. `page-vendor` appends it to `page.js`. Tests: `node --test tools/highlight.test.mjs` (Chrome).
-- `src/view-width.js` — on a local page (localhost or `file://`), a "View" menu in the Settings box
+- `src/view-width.js` — on a local page (localhost or `file://`), a "Mobile view" switch in the Settings box
   (a corner button on a page without one) that switches between the window's width and the page in a
   390 px frame, so the phone layout is one click away. It does nothing on a deployed site.
   `page-vendor` appends it to `page.js`. A Vite site imports it: `import "<web-shared>/src/view-width.js"`.
