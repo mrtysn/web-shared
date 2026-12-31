@@ -1,7 +1,9 @@
 // node --test tools/check-page.test.mjs  (needs Chrome; CHROME=<binary> to choose one)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -67,4 +69,63 @@ test("a page whose navigation bar differs from the first page's fails the nav ch
 test("the nav check is not part of a default run", () => {
   const out = execFileSync("node", [join(here, "check-page.mjs"), "--json", join(here, "fixtures", "nav-a.html"), join(here, "fixtures", "nav-c.html")], { encoding: "utf8" });
   assert.ok(JSON.parse(out).every((r) => r.findings.length === 0));
+});
+
+// A temporary folder of pages: { "a/index.html": body, ... }.
+function pages(t, files) {
+  const dir = mkdtempSync(join(tmpdir(), "check-page-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), `<!doctype html><meta charset="utf-8"><title>t</title>${body}`);
+  }
+  return dir;
+}
+const script = join(here, "check-page.mjs");
+
+test("pictures are named by the file or the path, with the query, and never overwrite each other", (t) => {
+  const dir = pages(t, { "a/index.html": "<p>a</p>", "b/index.html": "<p>b</p>", "list.html": "<p>list</p>" });
+  const list = `file://${join(dir, "list.html")}`;
+  const shots = join(dir, "shots");
+  execFileSync("node", [script, "--widths", "375", "--shots", shots, `${list}?page=1`, `${list}?page=2`,
+    join(dir, "a/index.html"), join(dir, "b/index.html")], { encoding: "utf8" });
+  assert.deepEqual(readdirSync(shots).filter((f) => f.endsWith("-dark.png")).sort(),
+    ["a-index-375-dark.png", "b-index-375-dark.png", "list-page=1-375-dark.png", "list-page=2-375-dark.png"]);
+});
+
+test("what a closed <details> holds is not measured, and what an open one holds is", (t) => {
+  const inner = `<summary style="min-height:32px">More</summary><input style="width:40px;font-size:16px" placeholder="a placeholder far wider than its field">`;
+  const dir = pages(t, { "closed.html": `<details>${inner}</details>`, "open.html": `<details open>${inner}</details>` });
+  const out = (name) => {
+    try { return execFileSync("node", [script, "--json", "--only", "clipped", "--widths", "375", join(dir, name)], { encoding: "utf8" }); }
+    catch (err) { return err.stdout; }
+  };
+  assert.deepEqual(JSON.parse(out("closed.html"))[0].findings, []);
+  assert.equal(JSON.parse(out("open.html"))[0].findings[0].check, "clipped");
+});
+
+test("a look that reaches the limit is a failure that says where it stopped", () => {
+  try {
+    execFileSync("node", [script, "--limit", "0.05", "--widths", "375", join(here, "fixtures", "good.html")], { encoding: "utf8" });
+    assert.fail("passed");
+  } catch (err) {
+    assert.equal(err.status, 2);
+    assert.match(err.stdout, /^FAIL .*\n  limit    page: gave up on .*good\.html at 375 px after 0\.05 s, (while|at control) /);
+  }
+});
+
+test("Chrome ends when the checker is killed outright", async (t) => {
+  const dir = pages(t, { "slow.html": "<button>b</button>".repeat(200) });
+  const chromes = () => {
+    try { return execFileSync("pgrep", ["-f", `user-data-dir=${dir}`], { encoding: "utf8" }).trim().split("\n"); }
+    catch { return []; }
+  };
+  const until = async (done) => {
+    for (let i = 0; i < 200 && !done(); i++) await new Promise((r) => setTimeout(r, 100));
+    return done();
+  };
+  const child = spawn("node", [script, "--widths", "375", join(dir, "slow.html")], { env: { ...process.env, TMPDIR: dir }, stdio: "ignore" });
+  assert.ok(await until(() => chromes().length > 0), "Chrome did not start");
+  child.kill("SIGKILL");
+  assert.ok(await until(() => chromes().length === 0), `still running: ${chromes()}`);
 });

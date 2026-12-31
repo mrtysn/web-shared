@@ -60,10 +60,13 @@ sideways at 375 px, headings in scale, secondary text in `--cdark`, AA contrast 
 24 px targets, and the rest. `tools/check-page.mjs` enforces the measurable ones in headless
 Chrome at 375 and 1280 px, light and dark:
 
-    node tools/check-page.mjs [--widths 375,1280] [--shots DIR] [--only CHECK,...] [--json] URL|FILE ...
+    node tools/check-page.mjs [--widths 375,1280] [--shots DIR] [--only CHECK,...] [--json] [--limit SECONDS] URL|FILE ...
 
 (`project-lifecycle page-check` runs it from `web_shared_root`.) Node 22 or later and Chrome;
-`CHROME=` picks the binary. Exit 0 clean, 1 findings, 2 could not check. Tests:
+`CHROME=` picks the binary. Exit 0 clean, 1 findings, 2 could not check. Up to four looks (a page at a
+width) run at once, each in its own Chrome, which also exits if the checker is killed. A look that takes
+more than `--limit` seconds (300 by default) is given up on and reported as a failure naming the control it
+had reached. `--shots` names each picture by the file's name or the served path, with the query. Tests:
 `node --test tools/check-page.test.mjs`, against a page with every mistake and one with none.
 `node --test tools/skilltree.test.mjs` drives `src/skilltree.js` (the script that lets a
 `.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input. A picture whose box also

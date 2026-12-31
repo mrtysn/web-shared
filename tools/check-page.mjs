@@ -12,18 +12,27 @@
 // Each page is loaded at every width (375 and 1280 by default) with device emulation, since headless
 // Chrome's window never goes below 500 px. Elements inside [data-check-skip] are not checked.
 //
-// usage: node tools/check-page.mjs [--widths 375,1280] [--shots DIR] [--json] [--only a,b] URL|FILE ...
-// CHROME=<Chrome binary> overrides the browser. Exit 0: no findings; 1: findings; 2: could not check.
+// Looks (one page at one width) run up to four at a time, each in its own Chrome: nearly all of a look is
+// waiting for the browser to draw a frame, so they overlap. Each look has a time limit (--limit, seconds);
+// one that reaches it is reported as a failure, with the control it had got to, and its Chrome is killed.
+// Chrome is driven over a pipe, so it also exits when this process is killed. Waits are timed here, not
+// with timers in the page, which an idle headless renderer runs up to 150 ms late.
+//
+// usage: node tools/check-page.mjs [--widths 375,1280] [--shots DIR] [--json] [--only a,b] [--limit S] URL|FILE ...
+// CHROME=<Chrome binary> overrides the browser.
+// Exit 0: no findings; 1: findings; 2: could not check (a look that reached its limit included).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 const CHECKS = ["moves", "overflow", "clipped", "headings", "targets", "contrast", "tints", "nav"];
 const DEFAULT_CHECKS = CHECKS.filter((c) => c !== "nav");
 const args = process.argv.slice(2);
-const opt = { widths: [375, 1280], shots: "", json: false, only: DEFAULT_CHECKS };
+const opt = { widths: [375, 1280], shots: "", json: false, only: DEFAULT_CHECKS, limit: 300 };
+const JOBS = 4;
 const urls = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -31,16 +40,18 @@ for (let i = 0; i < args.length; i++) {
   else if (a === "--shots") opt.shots = args[++i];
   else if (a === "--json") opt.json = true;
   else if (a === "--only") opt.only = args[++i].split(",");
+  else if (a === "--limit") opt.limit = Number(args[++i]);
   else if (a.startsWith("--")) usage(`unknown option ${a}`);
   else urls.push(/^[a-z]+:/i.test(a) ? a : pathToFileURL(resolve(a)).href);
 }
 if (!urls.length) usage("no page given");
 for (const c of opt.only) if (!CHECKS.includes(c)) usage(`unknown check ${c}; checks: ${CHECKS.join(", ")}`);
 if (opt.widths.some((w) => !(w >= 200 && w <= 4000))) usage("--widths takes numbers like 375,1280");
+if (!(opt.limit > 0 && opt.limit <= 86400)) usage("--limit takes a number of seconds, up to 86400");
 
 function usage(msg) {
   console.error(`check-page: ${msg}\nusage: node tools/check-page.mjs [--widths 375,1280] [--shots DIR] [--json] ` +
-    `[--only ${CHECKS.join(",")}] URL|FILE ...`);
+    `[--only ${CHECKS.join(",")}] [--limit SECONDS] URL|FILE ...`);
   process.exit(2);
 }
 
@@ -54,59 +65,127 @@ function chromePath() {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const profile = mkdtempSync(join(tmpdir(), "check-page-"));
-const proc = spawn(chromePath(), ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-port=0",
-  "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
-function quit(code) {
-  proc.kill();
-  try { rmSync(profile, { recursive: true, force: true }); } catch {}
-  process.exit(code);
+const chrome = chromePath();
+const running = new Set();
+
+// One headless Chrome with one page, spoken to over --remote-debugging-pipe (messages end in a zero byte).
+// Chrome exits when the pipe closes, so it cannot outlive this process however this process ends.
+async function launch() {
+  const profile = mkdtempSync(join(tmpdir(), "check-page-"));
+  const proc = spawn(chrome, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--remote-debugging-pipe",
+    "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`, "about:blank"],
+    { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+  const [, , , input, output] = proc.stdio;
+  let seq = 0, gone = "", session, chunks = [];
+  const waiting = new Map();
+  const events = new Map();
+  const lost = (why) => {
+    gone ||= why;
+    for (const { fail } of waiting.values()) fail(new Error(gone));
+    waiting.clear();
+  };
+  const close = () => {
+    lost("Chrome was closed");
+    proc.kill("SIGKILL");
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
+    running.delete(close);
+  };
+  running.add(close);
+  proc.on("error", (e) => lost(`Chrome did not start: ${e.message}`));
+  proc.on("exit", () => lost("Chrome exited"));
+  input.on("error", () => lost("Chrome closed its pipe"));
+  output.on("data", (data) => {
+    let start = 0;
+    for (let end; (end = data.indexOf(0, start)) >= 0; start = end + 1) {
+      chunks.push(data.subarray(start, end));
+      const m = JSON.parse(Buffer.concat(chunks).toString());
+      chunks = [];
+      if (m.id && waiting.has(m.id)) {
+        const { ok, fail } = waiting.get(m.id);
+        waiting.delete(m.id);
+        m.error ? fail(new Error(`${m.error.message}`)) : ok(m.result);
+      } else if (m.method && events.has(m.method)) events.get(m.method)(m.params);
+    }
+    if (start < data.length) chunks.push(data.subarray(start));
+  });
+  function send(method, params = {}) {
+    return new Promise((ok, fail) => {
+      if (gone) return fail(new Error(gone));
+      const id = ++seq;
+      const timer = setTimeout(() => waiting.delete(id) && fail(new Error(`${method} timed out`)), 20000);
+      waiting.set(id, { ok: (v) => { clearTimeout(timer); ok(v); }, fail: (e) => { clearTimeout(timer); fail(e); } });
+      input.write(JSON.stringify({ id, method, params, sessionId: session }) + "\0");
+    });
+  }
+  async function evaluate(expression) {
+    const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  }
+  const once = (method) => new Promise((r) => events.set(method, (p) => { events.delete(method); r(p); }));
+  const attach = async () => {
+    let target;
+    for (let i = 0; i < 50 && !target; i++) {
+      target = (await send("Target.getTargets")).targetInfos.find((t) => t.type === "page");
+      if (!target) await sleep(100);
+    }
+    if (!target) throw new Error("Chrome opened no page");
+    session = (await send("Target.attachToTarget", { targetId: target.targetId, flatten: true })).sessionId;
+    await send("Page.enable");
+  };
+  // `at` is where this look has got to, for the report of a look that reaches its limit.
+  return { send, evaluate, once, attach, close, at: "" };
 }
 
-let port;
-for (let i = 0; i < 100 && !port; i++) {
-  await sleep(100);
-  try { port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; } catch {}
+function quit(code) {
+  for (const close of [...running]) close();
+  process.exit(code);
 }
-if (!port) { console.error("check-page: Chrome did not start"); quit(2); }
-let target;
-for (let i = 0; i < 50 && !target; i++) {
-  try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === "page"); } catch {}
-  if (!target) await sleep(100);
+for (const [signal, code] of [["SIGHUP", 129], ["SIGINT", 130], ["SIGTERM", 143]]) process.on(signal, () => quit(code));
+
+// The name of each page's pictures, without the width and theme: a local file by its name, a served page by
+// its path, both with the query. Addresses that would share a name get parent folders, then a number.
+function shotNames(list) {
+  const unique = [...new Set(list)];
+  const parts = new Map(unique.map((u) => {
+    const url = new URL(u);
+    const path = url.protocol === "file:" ? fileURLToPath(url) : url.pathname.replace(/\/$/, "/index");
+    const segments = path.split("/").filter(Boolean);
+    if (!segments.length) segments.push("index");
+    segments.push(segments.pop().replace(/\.html?$/, ""));
+    return [u, { segments, query: url.search.slice(1), depth: url.protocol === "file:" ? 1 : segments.length }];
+  }));
+  const name = (u) => {
+    const { segments, query, depth } = parts.get(u);
+    let n = segments.slice(-depth).join("-");
+    if (query) n += "-" + query.replace(/[^A-Za-z0-9._=&%-]+/g, "-");
+    return n.length > 150 ? `${n.slice(0, 140)}-${createHash("sha1").update(u).digest("hex").slice(0, 8)}` : n;
+  };
+  for (let again = true; again;) {
+    again = false;
+    const count = new Map();
+    for (const u of unique) count.set(name(u), (count.get(name(u)) || 0) + 1);
+    for (const u of unique) {
+      const p = parts.get(u);
+      if (count.get(name(u)) > 1 && p.depth < p.segments.length) { p.depth++; again = true; }
+    }
+  }
+  const names = new Map(), taken = new Set();
+  for (const u of unique) {
+    let n = name(u);
+    for (let k = 2; taken.has(n); k++) n = `${name(u)}-${k}`;
+    taken.add(n);
+    names.set(u, n);
+  }
+  return names;
 }
-const ws = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((r) => ws.addEventListener("open", r));
-let seq = 0;
-const waiting = new Map();
-const events = new Map();
-ws.addEventListener("message", (ev) => {
-  const m = JSON.parse(ev.data);
-  if (m.id && waiting.has(m.id)) {
-    const { ok, fail } = waiting.get(m.id);
-    waiting.delete(m.id);
-    m.error ? fail(new Error(`${m.error.message}`)) : ok(m.result);
-  } else if (m.method && events.has(m.method)) events.get(m.method)(m.params);
-});
-function send(method, params = {}) {
-  return new Promise((ok, fail) => {
-    const id = ++seq;
-    waiting.set(id, { ok, fail });
-    ws.send(JSON.stringify({ id, method, params }));
-    setTimeout(() => waiting.has(id) && (waiting.delete(id), fail(new Error(`${method} timed out`))), 20000);
-  });
-}
-async function evaluate(expression) {
-  const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-  return r.result.value;
-}
-const once = (method) => new Promise((r) => events.set(method, (p) => { events.delete(method); r(p); }));
 
 // Runs in the page: measures, and the checks that need only the DOM.
 const PAGE_LIB = String.raw`(() => {
   const skip = (el) => !!el.closest("[data-check-skip]");
+  // checkVisibility is false for what a closed <details> holds, which still has a box of its own.
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
-    return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.opacity !== "0"; };
+    return el.checkVisibility() && r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.opacity !== "0"; };
   const describe = (el) => { let d = el.tagName.toLowerCase();
     if (el.id) d += "#" + el.id;
     if (el.classList.length) d += "." + [...el.classList].slice(0, 3).join(".");
@@ -127,10 +206,10 @@ const PAGE_LIB = String.raw`(() => {
     const r = c.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, what: describe(c) }; };
   lib.snap = () => window.__ck_watch.map((el) => { const r = el.getBoundingClientRect();
     return [r.left + scrollX, r.top + scrollY, r.width, r.height]; });
-  lib.settle = async () => { let a = lib.snap();
-    for (let t = 0; t < 10; t++) { await new Promise((r) => setTimeout(r, 100)); const b = lib.snap();
-      if (!lib.moved(a, b).n) { window.__ck_base = b; return true; } a = b; }
-    return false; };
+  lib.rest = () => { window.__ck_last = lib.snap(); };
+  lib.still = () => { const b = lib.snap(); const still = !lib.moved(window.__ck_last, b).n;
+    if (still) window.__ck_base = b; else window.__ck_last = b;
+    return still; };
   lib.since = () => lib.moved(window.__ck_base, lib.snap());
   lib.focus = (i) => { window.__ck_controls[i].focus({ preventScroll: true }); };
   lib.blur = (i) => { window.__ck_controls[i].blur(); };
@@ -247,7 +326,7 @@ const PAGE_LIB = String.raw`(() => {
   window.__ck = lib;
 })()`;
 
-async function load(url, width, scheme) {
+async function load({ send, evaluate, once }, url, width, scheme) {
   await send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: width < 600 ? 2 : 1, mobile: width < 600 });
   await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme },
     { name: "prefers-reduced-motion", value: "reduce" }] });
@@ -267,16 +346,28 @@ async function load(url, width, scheme) {
   await evaluate(PAGE_LIB);
 }
 
-async function moves() {
+// The wait is timed here: a timer in the page fires late while the renderer idles.
+async function settle({ evaluate }) {
+  await evaluate("__ck.rest()");
+  for (let t = 0; t < 10; t++) {
+    await sleep(100);
+    if (await evaluate("__ck.still()")) return true;
+  }
+  return false;
+}
+
+async function moves(tab) {
+  const { send, evaluate } = tab;
   const out = [];
   const n = await evaluate("__ck.controls()");
   const limit = Math.min(n, 250);
   let unsettled = 0;
   const away = () => send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   for (let i = 0; i < limit; i++) {
+    tab.at = `at control ${i + 1} of ${n} (${tab.scheme}, moves)`;
     const c = await evaluate(`__ck.prepare(${i})`);
     await away();
-    if (!(await evaluate("__ck.settle()"))) { unsettled++; continue; }
+    if (!(await settle(tab))) { unsettled++; continue; }
     await send("Input.dispatchMouseEvent", { type: "mouseMoved", x: c.x, y: c.y });
     // A move counts only when it undoes itself once the state ends; one that stays was the
     // page moving on its own (rendering on scroll, late content), not the hover.
@@ -296,11 +387,13 @@ async function moves() {
   return out;
 }
 
-async function tints() {
+async function tints(tab) {
+  const { send, evaluate } = tab;
   const out = [];
   const n = Math.min(await evaluate("__ck.controls()"), 250);
   const away = () => send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
   for (let i = 0; i < n; i++) {
+    tab.at = `at control ${i + 1} of ${n} (${tab.scheme}, tints)`;
     const c = await evaluate(`__ck.prepare(${i})`);
     await away();
     const rest = await evaluate(`__ck.fill(${i})`);
@@ -312,54 +405,89 @@ async function tints() {
   return out;
 }
 
+// One page at one width, in both themes.
+async function look(tab, url, width, lines) {
+  const { send, evaluate } = tab;
+  const found = [];
+  for (const scheme of ["dark", "light"]) {
+    tab.scheme = scheme;
+    tab.at = `while loading (${scheme})`;
+    await load(tab, url, width, scheme);
+    tab.at = `while checking (${scheme})`;
+    if (opt.only.includes("contrast")) found.push(...(await evaluate("__ck.contrast()")).map((f) => ({ ...f, detail: `${scheme}: ${f.detail}` })));
+    if (opt.only.includes("tints")) found.push(...(await tints(tab)).map((f) => ({ ...f, detail: `${scheme}: ${f.detail}` })));
+    if (opt.shots) {
+      tab.at = `while taking the picture (${scheme})`;
+      mkdirSync(opt.shots, { recursive: true });
+      // The tint check scrolls controls into view; a sticky element (the contents column) is drawn where
+      // the scroll left it, so the shot starts from the top as a reader's first view does. The same check
+      // scrolls a wide table sideways to reach its last sortable header, so every scrolled box goes back too.
+      await evaluate("window.scrollTo(0, 0); for (const el of document.querySelectorAll('*')) { if (el.scrollLeft || el.scrollTop) el.scrollTo(0, 0); }");
+      const { cssContentSize } = await send("Page.getLayoutMetrics");
+      const full = Math.ceil(cssContentSize.height);
+      const h = Math.min(full, 6000);
+      const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: h, scale: 1 } });
+      const file = join(opt.shots, `${names.get(url)}-${width}-${scheme}.png`);
+      writeFileSync(file, Buffer.from(shot.data, "base64"));
+      if (!opt.json) lines.push(`shot ${file}${h < full ? ` (the top ${h} of ${full} px; the rest is not in the shot)` : ""}`);
+    }
+    if (scheme === "light") continue;
+    tab.at = `while checking (${scheme})`;
+    for (const check of ["overflow", "clipped", "headings"]) if (opt.only.includes(check)) found.push(...await evaluate(`__ck.${check}()`));
+    // Compared with the first page's bar once every look is in.
+    if (opt.only.includes("nav")) found.push({ check: "bar", bar: await evaluate("__ck.nav()") });
+    if (width < 600 && opt.only.includes("targets")) found.push(...await evaluate("__ck.targets()"));
+    if (opt.only.includes("moves")) found.push(...await moves(tab));
+  }
+  return found;
+}
+
+const names = shotNames(urls);
+const looks = urls.flatMap((url) => opt.widths.map((width) => ({ url, width, lines: [], found: null, gaveUp: false })));
+let next = 0, printed = 0;
+async function worker() {
+  let tab;
+  while (next < looks.length) {
+    const job = looks[next++];
+    let timer;
+    try {
+      const limit = new Promise((_, fail) => { timer = setTimeout(() => { job.gaveUp = true; fail(new Error("limit")); }, opt.limit * 1000); });
+      const run = async () => {
+        if (!tab) { tab = await launch(); tab.at = "while starting Chrome"; await tab.attach(); }
+        return look(tab, job.url, job.width, job.lines);
+      };
+      job.found = await Promise.race([run(), limit]);
+    } catch (err) {
+      if (!job.gaveUp) { console.error(`check-page: ${job.url} at ${job.width} px: ${err.message}`); quit(2); }
+      job.found = [{ check: "limit", what: "page", detail: `gave up on ${job.url} at ${job.width} px after ${opt.limit} s, ${tab?.at || "while starting Chrome"}` }];
+      tab?.close();
+      tab = undefined;
+    }
+    clearTimeout(timer);
+    // Picture lines come out in the order the pages were given, whichever look ends first.
+    for (; printed < looks.length && looks[printed].found; printed++) for (const line of looks[printed].lines) console.log(line);
+  }
+  tab?.close();
+}
+await Promise.all(Array.from({ length: Math.min(JOBS, looks.length) }, worker));
+
 const report = [];
 const firstNav = new Map(); // width -> the first page's bar, which the others are compared with
 let failed = false;
-await send("Page.enable");
-for (const url of urls) {
-  for (const width of opt.widths) {
-    const found = [];
-    try {
-      for (const scheme of ["dark", "light"]) {
-        await load(url, width, scheme);
-        if (opt.only.includes("contrast")) found.push(...(await evaluate("__ck.contrast()")).map((f) => ({ ...f, detail: `${scheme}: ${f.detail}` })));
-        if (opt.only.includes("tints")) found.push(...(await tints()).map((f) => ({ ...f, detail: `${scheme}: ${f.detail}` })));
-        if (opt.shots) {
-          mkdirSync(opt.shots, { recursive: true });
-          // The tint check scrolls controls into view; a sticky element (the contents column) is drawn where
-          // the scroll left it, so the shot starts from the top as a reader's first view does. The same check
-          // scrolls a wide table sideways to reach its last sortable header, so every scrolled box goes back too.
-          await evaluate("window.scrollTo(0, 0); for (const el of document.querySelectorAll('*')) { if (el.scrollLeft || el.scrollTop) el.scrollTo(0, 0); }");
-          const { cssContentSize } = await send("Page.getLayoutMetrics");
-          const full = Math.ceil(cssContentSize.height);
-          const h = Math.min(full, 6000);
-          const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width, height: h, scale: 1 } });
-          const name = (new URL(url).pathname.replace(/\/$/, "/index").split("/").filter(Boolean).join("-") || "index").replace(/\.html?$/, "");
-          const file = join(opt.shots, `${name}-${width}-${scheme}.png`);
-          writeFileSync(file, Buffer.from(shot.data, "base64"));
-          if (!opt.json) console.log(`shot ${file}${h < full ? ` (the top ${h} of ${full} px; the rest is not in the shot)` : ""}`);
-        }
-        if (scheme === "light") continue;
-        for (const check of ["overflow", "clipped", "headings"]) if (opt.only.includes(check)) found.push(...await evaluate(`__ck.${check}()`));
-        if (opt.only.includes("nav")) {
-          const bar = await evaluate("__ck.nav()");
-          if (!bar) found.push({ check: "note", what: "page", detail: "nav: this page has no navigation bar (a nav inside a header, or directly under body)" });
-          else if (!firstNav.has(width)) firstNav.set(width, bar);
-          else { const was = firstNav.get(width); const d = Math.max(...bar.box.map((v, j) => Math.abs(v - was.box[j])));
-            if (d > 1) found.push({ check: "nav", what: bar.what, detail: `bar at ${bar.box.join(", ")} (x, y, width, height); the first page's is at ${was.box.join(", ")}: one bar, in one place, on every page` }); }
-        }
-        if (width < 600 && opt.only.includes("targets")) found.push(...await evaluate("__ck.targets()"));
-        if (opt.only.includes("moves")) found.push(...await moves());
-      }
-    } catch (err) {
-      console.error(`check-page: ${url} at ${width} px: ${err.message}`);
-      quit(2);
-    }
-    const notes = found.filter((f) => f.check === "note");
-    const findings = found.filter((f) => f.check !== "note");
-    report.push({ url, width, findings, notes });
-    if (findings.length) failed = true;
-  }
+for (const { url, width, found } of looks) {
+  const all = found.flatMap((f) => {
+    if (f.check !== "bar") return [f];
+    const bar = f.bar;
+    if (!bar) return [{ check: "note", what: "page", detail: "nav: this page has no navigation bar (a nav inside a header, or directly under body)" }];
+    if (!firstNav.has(width)) { firstNav.set(width, bar); return []; }
+    const was = firstNav.get(width);
+    const d = Math.max(...bar.box.map((v, j) => Math.abs(v - was.box[j])));
+    return d > 1 ? [{ check: "nav", what: bar.what, detail: `bar at ${bar.box.join(", ")} (x, y, width, height); the first page's is at ${was.box.join(", ")}: one bar, in one place, on every page` }] : [];
+  });
+  const notes = all.filter((f) => f.check === "note");
+  const findings = all.filter((f) => f.check !== "note");
+  report.push({ url, width, findings, notes });
+  if (findings.length) failed = true;
 }
 if (opt.json) console.log(JSON.stringify(report, null, 2));
 else for (const r of report) {
@@ -367,5 +495,5 @@ else for (const r of report) {
   for (const f of r.findings) console.log(`  ${f.check.padEnd(8)} ${f.what}: ${f.detail}`);
   for (const f of r.notes) console.log(`  note     ${f.detail}`);
 }
-ws.close();
-quit(failed ? 1 : 0);
+// Written out before the exit: a long report on a pipe is otherwise cut.
+process.stdout.write("", () => quit(looks.some((l) => l.gaveUp) ? 2 : failed ? 1 : 0));
