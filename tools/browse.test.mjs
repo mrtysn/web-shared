@@ -189,6 +189,27 @@ test("the app's own filter can leave the folds alone, and an empty list takes it
   assert.equal(await evaluate(`document.querySelector("#list h3").textContent`), "No such thing");
 });
 
+test("a group with parts shows them inside it, and each is a group of its own", async () => {
+  await load();
+  await evaluate(`(() => { const list = document.createElement("div"), by = document.createElement("select"); list.id = "nest"; document.body.append(list, by);
+    const things = [{ id: "a", in: "x" }, { id: "b", in: "y" }];
+    window.nest = wsBrowse({ list, groupBy: by, items: () => things, key: (t) => t.id, label: (t) => t.id,
+      groupings: [{ id: "g", name: "g", groups: (all) => [{ key: "top", name: "Top", items: all, parts: ["x", "y"].map((p) => ({ key: "top/" + p, name: p, items: all.filter((t) => t.in === p) })) }] }] });
+    window.nest.render(); })()`);
+  const rows = () => evaluate(`[...document.querySelectorAll("#nest .row")].map((n) => n.dataset.in + " " + n.dataset.item).join()`);
+  assert.equal(await rows(), "", "a group starts closed");
+  await evaluate(`nest.select({ item: "b" })`);
+  assert.equal(await rows(), "top/x a,top/y b");
+  assert.equal(await evaluate(`document.querySelector("#nest [aria-current]").dataset.item`), "b");
+  await evaluate(`document.querySelector('#nest [data-key="top/x"] .twist').click()`);
+  assert.equal(await rows(), "top/y b", "a part folds on its own");
+  await evaluate(`nest.walk(-1)`);
+  assert.deepEqual(await evaluate("nest.selection"), { group: "top/y", mode: "g" });
+  assert.equal(await evaluate(`nest.group("top/y").items.length`), 1);
+  await evaluate(`nest.select({ item: "a" })`);
+  assert.equal(await rows(), "top/x a,top/y b", "a folded part opens for what is picked elsewhere");
+});
+
 test("a long label gives way to the row's note", async () => {
   await load();
   const shown = await evaluate(`(() => { const list = document.getElementById("list"); list.style.width = "220px";

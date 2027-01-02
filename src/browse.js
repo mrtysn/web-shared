@@ -15,8 +15,10 @@
      match(items, typed),  the items a filter keeps, in place of looking for the words as typed
      openMatches,          false: typing leaves the folds as they are; else it opens every group
      note(item, group),    text beside the label, or ""
-     groupings,            [{id, name, groups(items) -> [{key, name, items, count, pinned, last, open}]}];
-                           a group with no name has no heading and is always open
+     groupings,            [{id, name, groups(items) -> [{key, name, items, count, pinned, last, open, parts}]}];
+                           a group with no name has no heading and is always open. A group with `parts`, a list
+                           of groups of its own, shows their headings and rows inside it; `items` still holds all
+                           of them. A part starts open unless it says `open: false`; its key is its own in the grouping
      sorts,                [{id, name, compare(a, b)}] over groups; pinned groups stay first, last ones last
      empty, unmatched,     what an empty list says: text, or a function that returns an element
      redraw(),             what a fold, a typed word, a grouping or an order runs, for an app that
@@ -82,7 +84,11 @@
       if (by) out.sort(function (a, b) { return rank(a) - rank(b) || (a.pinned ? 0 : by.compare(a, b)); });
       return out;
     };
-    browse.group = function (key) { return browse.groups().filter(function (g) { return g.key === key; })[0] || null; };
+    // A group or a part of one.
+    browse.group = function (key) {
+      var all = browse.groups().reduce(function (out, g) { return out.concat(g, g.parts || []); }, []);
+      return all.filter(function (g) { return g.key === key; })[0] || null;
+    };
 
     // A fold is remembered per grouping; a group starts closed unless it says `open`.
     function isOpen(group) {
@@ -90,6 +96,8 @@
       return !group.name || (was === undefined ? !!group.open : was);
     }
     function setOpen(group, open) { folds[grouping().id + " " + group.key] = open; save("folds"); }
+
+    function partOf(part) { return part.open === undefined ? Object.assign({}, part, { open: true }) : part; }
 
     function first(things, test) { return things.filter(test)[0] || null; }
     function stopOfGroup(key) { return first(stops, function (s) { return !s.id && s.group.key === key; }); }
@@ -135,13 +143,14 @@
       browse.rows = [];
       stops = [];
       browse.drawn = browse.groups(all).filter(function (group) { return !typed || group.items.length; });
-      browse.drawn.forEach(function (group) {
+      function section(group, top) {
         var open = (!!typed && options.openMatches !== false) || isOpen(group);
         var box = make("section", null, options.groupClass), rows = options.drawRows ? options.drawRows(group) : make("div");
         box.setAttribute("data-key", group.key);
         box.classList.toggle("folded", !open);
         if (group.name) {
           var head = drawHead(group, open), name = head.querySelector("[data-group]"), twist = button(null, "twist");
+          if (top !== group) head.classList.add("parthead");
           twist.title = (open ? "Fold " : "Unfold ") + group.name;
           twist.setAttribute("aria-label", twist.title);
           twist.setAttribute("aria-expanded", String(open));
@@ -154,10 +163,11 @@
           head.insertBefore(twist, head.firstChild);
           box.appendChild(head);
         }
-        if (open) group.items.forEach(function (item) {
+        if (open && group.parts) group.parts.forEach(function (part) { rows.appendChild(section(partOf(part), top)); });
+        else if (open) group.items.forEach(function (item) {
           var base = group.key + " " + options.key(item), n = seen.get(base) || 0, id = base + (n ? " #" + n : "");
           seen.set(base, n + 1);
-          var node = drawRow(item, group, id), row = { id: id, base: base, node: node, item: item, group: group };
+          var node = drawRow(item, group, id), row = { id: id, base: base, node: node, item: item, group: group, top: top };
           node.setAttribute("data-" + field, options.key(item));
           node.setAttribute("data-in", group.key);
           browse.rows.push(row);
@@ -165,8 +175,9 @@
           rows.appendChild(node);
         });
         box.appendChild(rows);
-        nodes.push(box);
-      });
+        return box;
+      }
+      browse.drawn.forEach(function (group) { nodes.push(section(group, group)); });
       if (!nodes.length) {
         var says = typed ? options.unmatched || "Nothing holds those words" : options.empty || "Nothing here";
         nodes.push(typeof says === "function" ? says() : make("p", says, "empty"));
@@ -215,9 +226,13 @@
     // Opens a group that holds the item, unless one is open already, and scrolls to it. Returns its row.
     browse.reveal = function (key) {
       if (!rowOf(key)) {
-        var holds = browse.groups().filter(function (g) { return g.items.some(function (item) { return options.key(item) === key; }); });
+        var has = function (g) { return g.items.some(function (item) { return options.key(item) === key; }); };
+        var holds = browse.groups().filter(has);
         if (!holds.length) return null;
-        if (!holds.some(isOpen)) { setOpen(holds[holds.length - 1], true); redraw(); }
+        var top = first(holds, isOpen) || holds[holds.length - 1], parts = (top.parts || []).filter(has).map(partOf);
+        if (!isOpen(top)) setOpen(top, true);
+        if (parts.length && !parts.some(isOpen)) setOpen(parts[0], true);
+        redraw();
       }
       mark();
       var at = picked(), row = at && options.key(at.item) === key ? at : rowOf(key);
@@ -252,9 +267,10 @@
 
     // To the first row of the next group that has rows in sight, or of this one at the end.
     browse.walkGroup = function (by) {
-      var at = picked(), sel = browse.selection, key = at ? at.group.key : sel && sel.group;
-      var here = browse.drawn.map(function (g) { return g.key; }).indexOf(key);
-      function head(i) { return first(browse.rows, function (r) { return r.group === browse.drawn[i]; }); }
+      var at = picked(), sel = browse.selection, key = at ? at.top.key : sel && sel.group;
+      var here = -1;
+      browse.drawn.forEach(function (g, i) { if (g.key === key || (g.parts || []).some(function (p) { return p.key === key; })) here = i; });
+      function head(i) { return first(browse.rows, function (r) { return r.top === browse.drawn[i]; }); }
       var to = here < 0 ? (by > 0 ? 0 : browse.drawn.length - 1) : here + by;
       while (browse.drawn[to] && !head(to)) to += by;
       var row = browse.drawn[to] ? head(to) : head(here);

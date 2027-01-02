@@ -43,6 +43,10 @@
   content-visibility: auto;
   contain-intrinsic-height: auto var(--ws-browse-row);
 }
+/* A group's parts stand inside it, a step further in. */
+.ws-browse .parthead.grouphead { position: static; padding-inline-start: 1.25rem; }
+.ws-browse .parthead .fold { font-weight: 400; color: var(--ws-browse-dim); }
+.ws-browse section section .row { padding-inline-start: 3rem; }
 /* A row with a note: the label gives way, the note stays in sight. */
 .ws-browse .row.noted { display: flex; gap: 0; }
 .ws-browse .row.noted .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
