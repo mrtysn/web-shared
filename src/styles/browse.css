@@ -11,7 +11,7 @@
   overscroll-behavior: contain;
   min-height: 0;
 }
-.ws-browse button {
+.ws-browse :is(.twist, .fold, .row) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -46,3 +46,23 @@
 .ws-browse [aria-current] { background: var(--ws-browse-selected); box-shadow: inset 2px 0 0 var(--ws-browse-mark); }
 .ws-browse .why { margin-inline-start: 0.5rem; font-size: var(--ws-browse-small); color: var(--ws-browse-dim); }
 .ws-browse .empty { color: var(--ws-browse-dim); padding: 0 0.5rem; }
+/* With nextHead, the heading of the group in sight stays at the top and the next one's waits at the foot. */
+.ws-next-head .grouphead, .ws-next-head .next-head { position: sticky; z-index: 2; background: var(--ws-browse-back, Canvas); }
+.ws-next-head .grouphead { top: 0; }
+.ws-next-head .next-head {
+  bottom: 0;
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0;
+  color: var(--ws-browse-dim);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ws-next-head .next-head[hidden] { display: none; }
+.ws-browse .next-head .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -10,11 +10,26 @@
   const byPlace = (all) => { const held = {}; all.forEach((i) => (held[i.place] ||= { key: i.place, name: i.place, items: [] }).items.push(i));
     const due = all.filter((i) => i.note); return (due.length ? [{ key: "due", name: "Due", items: due, pinned: true, open: true }] : []).concat(Object.values(held)); };
   window.picked = [];
+  // ?own draws the rows and headings itself, remembers through its own store and walks rows only.
+  const own = location.search === "?own";
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  if (own) document.getElementById("by").innerHTML = '<option value="place">By place</option><option value="letter">By letter</option>';
+  window.redraws = 0;
   window.browse = wsBrowse({ list: document.getElementById("list"), filter: document.getElementById("q"), groupBy: document.getElementById("by"), sortBy: document.getElementById("sort"),
     store: "browse-test", items: () => items, key: (i) => i.id, label: (i) => i.name, note: (i, g) => g.pinned ? i.note : "",
     groupings: [{ id: "place", name: "place", groups: byPlace }, { id: "letter", name: "letter", groups: (all) => { const held = {}; all.forEach((i) => (held[i.name[0]] ||= { key: i.name[0], name: i.name[0], items: [] }).items.push(i)); return Object.values(held); } }],
     sorts: [{ id: "most", name: "Most", compare: (a, b) => b.items.length - a.items.length }, { id: "name", name: "By name", compare: (a, b) => a.name.localeCompare(b.name) }],
-    onSelect: (sel) => picked.push(sel) });
+    onSelect: (sel) => picked.push(sel),
+    ...(own ? {
+      store: { read: () => ({ group: "place", folds: { "place Garden": false } }), write: (state, what) => { window.wrote = [what, state]; } },
+      groupings: [{ id: "place", name: "place", groups: (all) => byPlace(all).map((g) => ({ ...g, pinned: false, open: true, last: g.key === "due", count: g.items.length + " things" })) },
+        { id: "letter", name: "letter", groups: (all) => [{ key: "", name: "", items: all }] }],
+      match: (all, typed) => all.filter((i) => i.id === typed), openMatches: false, redraw: () => { redraws++; browse.render(); },
+      drawRow: (item, group, id) => { const li = el("li", "", item.name); li.onpointerdown = () => browse.pick(id, true); return li; },
+      drawHead: (group) => { const h2 = el("h2", "", ""), name = el("button", "name", group.name); name.dataset.group = group.key; h2.append(name, group.count); return h2; },
+      drawRows: () => el("ul", "", ""), empty: () => el("h3", "", "None"), unmatched: () => el("h3", "", "No such thing"),
+      groupClass: "part", currentClass: "here", oneRow: true, walkGroups: false, twistTab: true, nextHead: true,
+    } : {}) });
   document.addEventListener("keydown", (e) => browse.onKey(e));
   browse.render();
 </script>

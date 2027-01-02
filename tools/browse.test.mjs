@@ -55,8 +55,8 @@ after(() => {
   try { rmSync(profile, { recursive: true, force: true }); } catch {}
 });
 
-const load = async (fresh = true) => {
-  await send("Page.navigate", { url: pathToFileURL(join(here, "fixtures", "browse.html")).href });
+const load = async (fresh = true, query = "") => {
+  await send("Page.navigate", { url: pathToFileURL(join(here, "fixtures", "browse.html")).href + query });
   await sleep(400);
   if (fresh) { await evaluate("localStorage.clear()"); await send("Page.reload"); await sleep(400); }
 };
@@ -138,4 +138,61 @@ test("changing the grouping lets go of a selected group", async () => {
   await press('#list .fold[data-group="Home"]');
   await change("by", "letter");
   assert.equal(await selection(), null);
+});
+
+test("an app draws its own parts, and a group with no name has no heading", async () => {
+  await load(true, "?own");
+  assert.equal(await evaluate(`[...document.querySelectorAll("#list > .part")].map((g) => g.dataset.key + (g.classList.contains("folded") ? " folded" : "") + " " + g.querySelectorAll("ul > li").length).join()`),
+    "Home 3,Garden folded 0,due 1", "a last group stays last, and the app's own store holds the folds");
+  assert.equal(await evaluate(`document.querySelector("#list h2").textContent`), "Home3 things");
+  assert.equal(await evaluate(`[...document.getElementById("by").options].map((o) => o.textContent).join()`), "By place,By letter", "a filled select keeps its options");
+  await change("by", "letter");
+  assert.equal(await evaluate(`document.querySelectorAll("#list h2").length + " " + browse.rows.length`), "0 5");
+  assert.deepEqual(await evaluate("[wrote[0], wrote[1].group, redraws]"), ["group", "letter", 1]);
+});
+
+test("the walk skips headings, leaves a picked one for its rows, and jumps by group", async () => {
+  await load(true, "?own");
+  const at = () => evaluate("browse.cursor");
+  await evaluate("browse.walk(1)");
+  assert.equal(await at(), "Home b1");
+  await evaluate("browse.walkGroup(1)");
+  assert.equal(await at(), "due a1", "a folded group is passed over");
+  await evaluate("browse.walk(-1)");
+  assert.equal(await at(), "Home b3");
+  await press('#list [data-group="Garden"]');
+  assert.deepEqual(await selection(), { group: "Garden", mode: "place" });
+  assert.equal(await at(), null);
+  await evaluate("browse.walk(1)");
+  assert.equal(await at(), "due a1");
+});
+
+test("an item in two groups is marked where it was picked, and stays picked in another grouping", async () => {
+  await load(true, "?own");
+  await evaluate(`document.querySelector('#list [data-key="Garden"] .twist').click()`);
+  assert.deepEqual(await evaluate("[wrote[0], wrote[1].folds['place Garden']]"), ["folds", true]);
+  await evaluate(`browse.pick("Garden a1")`);
+  const marked = () => evaluate(`[...document.querySelectorAll("#list .here")].map((n) => n.getAttribute("data-in") + " " + n.dataset.item + " " + n.getAttribute("aria-current")).join()`);
+  assert.equal(await marked(), "Garden a1 true");
+  await change("by", "letter");
+  assert.equal(await marked(), " a1 true");
+  assert.equal(await evaluate("browse.cursor"), " a1");
+});
+
+test("the app's own filter can leave the folds alone, and an empty list takes its element", async () => {
+  await load(true, "?own");
+  await type("a2");
+  assert.equal(await evaluate(`[...document.querySelectorAll("#list > section")].map((g) => g.className).join()`), "part folded");
+  await evaluate(`document.querySelector("#list .twist").click()`);
+  assert.equal(await evaluate("browse.rows.length"), 1);
+  await type("zzz");
+  assert.equal(await evaluate(`document.querySelector("#list h3").textContent`), "No such thing");
+});
+
+test("the next heading waits at the foot of the list and leads there", async () => {
+  await load(true, "?own");
+  await evaluate(`document.getElementById("list").style.height = "120px"; browse.render()`);
+  assert.equal(await evaluate(`document.querySelector("#list .next-head").textContent`), "Garden2 things");
+  await evaluate(`document.getElementById("list").style.height = "600px"; browse.render()`);
+  assert.equal(await evaluate(`document.querySelector("#list .next-head").hidden`), true);
 });

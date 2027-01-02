@@ -13,7 +13,8 @@ projects. Consumed as a **git submodule**, not an npm install.
   page-new` writes such a page.
 - `src/browse.js` + `src/styles/browse.css` — the left side of a list-and-detail app (`window.wsBrowse`):
   folding groups, filter, grouping and order, one selection, keys (j/k and arrows walk, left and right fold,
-  / filters). The app draws the other side from the selection. The top of `browse.js` lists its options.
+  / filters). The app draws the other side from the selection, and may draw the rows and headings itself and keep
+  the list's behaviour. The top of `browse.js` lists its options.
 - `src/styles/house-font.css` + `src/fonts/` — Ubuntu (300, 400, 700) as the default `--font-p`/`--font-h`,
   self-hosted; `page-new` inlines the files as data URIs. A palette's own `--font-p` wins over it.
 - `src/page.js` — the runtime every page needs: theme from the reader's preference, links in a new tab, a Copy button on every code block in `<main>` (`.ws-no-copy` opts out),
