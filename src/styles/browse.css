@@ -1,0 +1,48 @@
+/* The list browse.js draws, under a .ws-browse element. Colours and row height come from the page's
+   palette; an app with its own sets the --ws-browse-* properties. */
+.ws-browse {
+  --ws-browse-dim: var(--cdark, #666);
+  --ws-browse-selected: color-mix(in srgb, currentColor 10%, transparent);
+  --ws-browse-mark: var(--clink, currentColor);
+  --ws-browse-row: 1.9rem;
+  --ws-browse-small: 0.85em;
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.ws-browse button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--ws-browse-row);
+  margin: 0;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius, 6px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ws-browse .grouphead { display: flex; align-items: stretch; }
+.ws-browse .twist { width: auto; flex: none; padding: 0 0.25rem; color: var(--ws-browse-dim); }
+.ws-browse .twist::before { content: "▸"; width: 0.9em; }
+.ws-browse .twist[aria-expanded="true"]::before { content: "▾"; }
+.ws-browse .fold { flex: 1; min-width: 0; padding-inline-start: 0.25rem; font-weight: 600; }
+.ws-browse .count { margin-inline-start: auto; font-weight: 400; color: var(--ws-browse-dim); font-variant-numeric: tabular-nums; }
+.ws-browse .row {
+  display: block;
+  padding-inline-start: 1.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  content-visibility: auto;
+  contain-intrinsic-height: auto var(--ws-browse-row);
+}
+.ws-browse [aria-current] { background: var(--ws-browse-selected); box-shadow: inset 2px 0 0 var(--ws-browse-mark); }
+.ws-browse .why { margin-inline-start: 0.5rem; font-size: var(--ws-browse-small); color: var(--ws-browse-dim); }
+.ws-browse .empty { color: var(--ws-browse-dim); padding: 0 0.5rem; }

@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../../src/styles/browse.css">
+<input id="q"><select id="by"></select><select id="sort"></select>
+<nav id="list" class="ws-browse" style="height:600px"></nav>
+<script src="../../src/browse.js"></script>
+<script>
+  const items = [["a1", "Sow beans", "Garden", "due"], ["a2", "Move pond", "Garden", ""], ["b1", "Buy lamp", "Home", ""], ["b2", "Fix door", "Home", ""], ["b3", "Wash rug", "Home", ""]]
+    .map(([id, name, place, note]) => ({ id, name, place, note }));
+  const byPlace = (all) => { const held = {}; all.forEach((i) => (held[i.place] ||= { key: i.place, name: i.place, items: [] }).items.push(i));
+    const due = all.filter((i) => i.note); return (due.length ? [{ key: "due", name: "Due", items: due, pinned: true, open: true }] : []).concat(Object.values(held)); };
+  window.picked = [];
+  window.browse = wsBrowse({ list: document.getElementById("list"), filter: document.getElementById("q"), groupBy: document.getElementById("by"), sortBy: document.getElementById("sort"),
+    store: "browse-test", items: () => items, key: (i) => i.id, label: (i) => i.name, note: (i, g) => g.pinned ? i.note : "",
+    groupings: [{ id: "place", name: "place", groups: byPlace }, { id: "letter", name: "letter", groups: (all) => { const held = {}; all.forEach((i) => (held[i.name[0]] ||= { key: i.name[0], name: i.name[0], items: [] }).items.push(i)); return Object.values(held); } }],
+    sorts: [{ id: "most", name: "Most", compare: (a, b) => b.items.length - a.items.length }, { id: "name", name: "By name", compare: (a, b) => a.name.localeCompare(b.name) }],
+    onSelect: (sel) => picked.push(sel) });
+  document.addEventListener("keydown", (e) => browse.onKey(e));
+  browse.render();
+</script>

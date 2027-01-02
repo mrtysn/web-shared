@@ -11,6 +11,9 @@ projects. Consumed as a **git submodule**, not an npm install.
   `<body class="ws-doc"><nav class="ws-toc">…</nav><main>…</main></body>` puts a sticky contents
   column on the left (stacked above the text under 55rem, hidden in print). `project-lifecycle
   page-new` writes such a page.
+- `src/browse.js` + `src/styles/browse.css` — the left side of a list-and-detail app (`window.wsBrowse`):
+  folding groups, filter, grouping and order, one selection, keys (j/k and arrows walk, left and right fold,
+  / filters). The app draws the other side from the selection. The top of `browse.js` lists its options.
 - `src/styles/house-font.css` + `src/fonts/` — Ubuntu (300, 400, 700) as the default `--font-p`/`--font-h`,
   self-hosted; `page-new` inlines the files as data URIs. A palette's own `--font-p` wins over it.
 - `src/page.js` — the runtime every page needs: theme from the reader's preference, links in a new tab, a Copy button on every code block in `<main>` (`.ws-no-copy` opts out),
@@ -68,6 +71,8 @@ width) run at once, each in its own Chrome, which also exits if the checker is k
 more than `--limit` seconds (300 by default) is given up on and reported as a failure naming the control it
 had reached. `--shots` names each picture by the file's name or the served path, with the query. Tests:
 `node --test tools/check-page.test.mjs`, against a page with every mistake and one with none.
+`node --test tools/browse.test.mjs` drives `src/browse.js` on `tools/fixtures/browse.html`.
+
 `node --test tools/skilltree.test.mjs` drives `src/skilltree.js` (the script that lets a
 `.ws-skilltree` picture turn, zoom and move) with real mouse and wheel input. A picture whose box also
 holds its history (`<script type="application/json" class="ws-skilltree__history">`, counts by month for each
