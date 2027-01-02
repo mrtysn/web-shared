@@ -68,6 +68,11 @@ const key = (k) => evaluate(`document.activeElement.dispatchEvent(new KeyboardEv
 const type = (words) => evaluate(`(() => { const q = document.getElementById("q"); q.value = "${words}"; q.dispatchEvent(new Event("input")); })()`);
 const change = (id, value) => evaluate(`(() => { const s = document.getElementById("${id}"); s.value = "${value}"; s.dispatchEvent(new Event("change")); })()`);
 
+test("the list takes the stylesheet by itself", async () => {
+  await load();
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector("#list .fold")).borderTopWidth`), "0px");
+});
+
 test("a pinned group leads, the rest follow the chosen order", async () => {
   await load();
   assert.deepEqual(await heads(), ["Due", "Home", "Garden"]);

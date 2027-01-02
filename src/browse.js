@@ -1,7 +1,7 @@
 /* The left side of a list-and-detail app: every item, in folding groups, with a filter, a choice of
    grouping and order, one selection and keys to walk it. The app draws the other side from the
    selection, so its views change what is shown and the list and its actions stay. Styles:
-   styles/browse.css. Loaded as a plain script; it defines window.wsBrowse.
+   styles/browse.css, whose class it puts on the list. Loaded as a plain script; it defines window.wsBrowse.
 
    wsBrowse({
      list,                 element the groups are drawn in; it scrolls on its own
@@ -28,6 +28,7 @@
     var kept = {};
     try { if (options.store) kept = JSON.parse(localStorage.getItem(options.store)) || {}; } catch (error) { /* forgotten */ }
     var folds = kept.folds || {};
+    list.classList.add("ws-browse");
     var browse = { selection: null, mode: kept.group, sort: kept.sort };
 
     function save() {
