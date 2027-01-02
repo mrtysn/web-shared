@@ -189,6 +189,16 @@ test("the app's own filter can leave the folds alone, and an empty list takes it
   assert.equal(await evaluate(`document.querySelector("#list h3").textContent`), "No such thing");
 });
 
+test("a long label gives way to the row's note", async () => {
+  await load();
+  const shown = await evaluate(`(() => { const list = document.getElementById("list"); list.style.width = "220px";
+    const row = list.querySelector(".row.noted"), name = row.querySelector(".name");
+    name.textContent = "Sow the beans along the whole of the south wall before the frost comes";
+    const why = row.querySelector(".why").getBoundingClientRect(), box = row.getBoundingClientRect();
+    return [name.scrollWidth > name.clientWidth, why.width > 0, why.right <= box.right + 0.5]; })()`);
+  assert.deepEqual(shown, [true, true, true]);
+});
+
 test("the next heading waits at the foot of the list and leads there", async () => {
   await load(true, "?own");
   await evaluate(`document.getElementById("list").style.height = "120px"; browse.render()`);

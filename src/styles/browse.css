@@ -43,6 +43,10 @@
   content-visibility: auto;
   contain-intrinsic-height: auto var(--ws-browse-row);
 }
+/* A row with a note: the label gives way, the note stays in sight. */
+.ws-browse .row.noted { display: flex; gap: 0; }
+.ws-browse .row.noted .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ws-browse .row.noted .why { flex: none; }
 .ws-browse [aria-current] { background: var(--ws-browse-selected); box-shadow: inset 2px 0 0 var(--ws-browse-mark); }
 .ws-browse .why { margin-inline-start: 0.5rem; font-size: var(--ws-browse-small); color: var(--ws-browse-dim); }
 .ws-browse .empty { color: var(--ws-browse-dim); padding: 0 0.5rem; }

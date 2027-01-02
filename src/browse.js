@@ -117,9 +117,9 @@
     }
     function drawRow(item, group, id) {
       if (options.drawRow) return options.drawRow(item, group, id);
-      var row = button(options.label(item), "row"), note = options.note ? options.note(item, group) : "";
+      var note = options.note ? options.note(item, group) : "", row = button(note ? null : options.label(item), note ? "row noted" : "row");
       row.title = options.label(item) + (note ? " (" + note + ")" : "");
-      if (note) row.appendChild(make("span", note, "why"));
+      if (note) row.append(make("span", options.label(item), "name"), make("span", note, "why"));
       row.addEventListener("click", function () { browse.pick(id, true); });
       return row;
     }
